@@ -3,18 +3,24 @@
 
   var panel;
   var status;
-  var originalSpeed = null;
 
   function getMaster() {
     if (typeof yyInst === "function") {
-      try { return yyInst(null, null, 98) || yyInst(undefined, undefined, 98); } catch (error) {}
+      try {
+        var master = yyInst(null, null, 98);
+        if (master) return master;
+      } catch (error) {}
+      try {
+        var fallbackMaster = yyInst(undefined, undefined, 98);
+        if (fallbackMaster) return fallbackMaster;
+      } catch (error) {}
     }
     if (typeof GetWithArray === "function") {
       try {
         var masters = GetWithArray(98);
         if (masters) {
           for (var id in masters) {
-            if (masters.hasOwnProperty(id)) return masters[id];
+            if (Object.prototype.hasOwnProperty.call(masters, id)) return masters[id];
           }
         }
       } catch (error) {}
@@ -26,19 +32,56 @@
     if (status) status.textContent = message;
   }
 
-  function addNumber(master, key, amount, label) {
-    if (!master || typeof master[key] !== "number") {
-      setStatus(label + " is not available in the current game state.");
+  function setMapValue(mapId, key, value) {
+    if (mapId === undefined || mapId === null || typeof ds_map_set !== "function") return false;
+    try {
+      ds_map_set(mapId, key, value);
+      return true;
+    } catch (error) {
       return false;
     }
-    master[key] += amount;
+  }
+
+  function updateRoster(master, key, value) {
+    if (!master || master.gmlroster === undefined || typeof ds_list_size !== "function" ||
+        typeof ds_list_find_value !== "function") return 0;
+
+    var changed = 0;
+    try {
+      var count = ds_list_size(master.gmlroster);
+      for (var i = 0; i < count; i++) {
+        var playerMap = ds_list_find_value(master.gmlroster, i);
+        if (playerMap !== undefined && playerMap !== null && setMapValue(playerMap, key, value)) changed++;
+      }
+    } catch (error) {}
+    return changed;
+  }
+
+  function addCredits(inputId, property, label) {
+    var amount = Number(panel.querySelector(inputId).value);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setStatus("Enter a positive amount.");
+      return;
+    }
+    var master = getMaster();
+    if (!master) {
+      setStatus("Game state is not available yet. Try again after starting a career.");
+      return;
+    }
+    if (typeof master[property] !== "number") {
+      setStatus(label + " is not available in the current game mode.");
+      return;
+    }
+    master[property] += amount;
     setStatus("Added " + amount.toLocaleString() + " " + label + ".");
-    return true;
   }
 
   function createMenu() {
     panel = document.createElement("section");
     panel.id = "cheat-menu";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
       '<h2>Retro Bowl Cheat Menu</h2>' +
@@ -49,8 +92,8 @@
       '<button id="add-recruitment-credits" type="button">Add recruitment credits</button>' +
       '<button id="max-morale" type="button">Max team morale</button>' +
       '<button id="max-facilities" type="button">Max facilities</button>' +
-      '<button id="perfect-condition" type="button">Perfect player condition</button>' +
-      '<label class="cheat-check"><input id="super-speed" type="checkbox"> Super fast players</label>' +
+      '<button id="perfect-condition" type="button">Perfect roster condition</button>' +
+      '<button id="super-speed" type="button">Boost roster speed</button>' +
       '</div>' +
       '<p id="cheat-status" aria-live="polite">Choose an option.</p>' +
       '<button id="close-cheat-menu" type="button">Close</button>';
@@ -62,70 +105,53 @@
       "border:2px solid #f4c542;border-radius:10px;box-shadow:0 12px 40px #000;font:16px Arial,sans-serif}" +
       "#cheat-menu[hidden]{display:none}#cheat-menu h2{margin:0 0 14px;color:#f4c542}" +
       "#cheat-menu .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}" +
-      "#cheat-menu label{display:flex;flex-direction:column;gap:6px}#cheat-menu .cheat-check{grid-column:1/-1;flex-direction:row;align-items:center}" +
-      "#cheat-menu input[type=number]{width:100%;padding:8px}#cheat-menu button{padding:9px 12px;cursor:pointer}" +
-      "#cheat-menu p{min-height:18px;font-size:13px;color:#ddd}";
+      "#cheat-menu label{display:flex;flex-direction:column;gap:6px}#cheat-menu input[type=number]{width:100%;padding:8px}" +
+      "#cheat-menu button{padding:9px 12px;cursor:pointer}#cheat-menu p{min-height:18px;font-size:13px;color:#ddd}";
     document.head.appendChild(style);
     document.body.appendChild(panel);
     status = panel.querySelector("#cheat-status");
 
     panel.querySelector("#add-coach-credits").addEventListener("click", function () {
-      var amount = Number(panel.querySelector("#coach-credit-amount").value);
-      if (!Number.isFinite(amount) || amount <= 0) return setStatus("Enter a positive coach-credit amount.");
-      addNumber(getMaster(), "gmlcoach_credit", amount, "coach credits");
+      addCredits("#coach-credit-amount", "gmlcoach_credit", "coach credits");
     });
-
     panel.querySelector("#add-recruitment-credits").addEventListener("click", function () {
-      var amount = Number(panel.querySelector("#recruitment-credit-amount").value);
-      if (!Number.isFinite(amount) || amount <= 0) return setStatus("Enter a positive recruitment-credit amount.");
-      addNumber(getMaster(), "gmlrecruitment_credits", amount, "recruitment credits");
+      addCredits("#recruitment-credit-amount", "gmlrecruitment_credits", "recruitment credits");
     });
 
     panel.querySelector("#max-morale").addEventListener("click", function () {
       var master = getMaster();
-      if (!master) return setStatus("Game is still loading. Try again when gameplay is active.");
-      master.gmlmorale = 100;
-      setStatus("Team morale set to 100.");
+      if (!master) return setStatus("Game state is not available yet. Start a career, then try again.");
+      var changed = false;
+      if (master.gmlmyteam !== undefined) changed = setMapValue(master.gmlmyteam, "morale", 100) || changed;
+      if (typeof master.gmlmorale === "number") {
+        master.gmlmorale = 100;
+        changed = true;
+      }
+      if (changed) setStatus("Team morale set to 100. If it does not refresh immediately, return to the hub.");
+      else setStatus("Could not find the team's morale value in this save.");
     });
 
     panel.querySelector("#max-facilities").addEventListener("click", function () {
       var master = getMaster();
-      if (!master) return setStatus("Game is still loading. Try again when gameplay is active.");
+      if (!master) return setStatus("Game state is not available yet. Start a career, then try again.");
+      var changed = 0;
       ["gmlfacility_training", "gmlfacility_rehab", "gmlfacility_stadium"].forEach(function (key) {
-        if (typeof master[key] === "number") master[key] = 10;
+        if (typeof master[key] === "number") {
+          master[key] = 10;
+          changed++;
+        }
       });
-      setStatus("Facilities set to level 10 where supported.");
+      setStatus(changed ? "Upgraded " + changed + " facilities where supported." : "Could not find facility values in this save.");
     });
 
     panel.querySelector("#perfect-condition").addEventListener("click", function () {
-      var master = getMaster();
-      if (!master) return setStatus("Game is still loading. Try again when gameplay is active.");
-      var changed = 0;
-      if (master.gmlroster && typeof master.gmlroster.forEach === "function") {
-        master.gmlroster.forEach(function (player) {
-          if (player && typeof player === "object" && typeof player.condition === "number") {
-            player.condition = 100;
-            changed++;
-          }
-        });
-      }
-      setStatus(changed ? "Set " + changed + " roster players to perfect condition." : "No active roster player condition values were found.");
+      var count = updateRoster(getMaster(), "condition", 100);
+      setStatus(count ? "Set condition to 100 for " + count + " roster players." : "Could not update roster condition in this game version.");
     });
 
-    panel.querySelector("#super-speed").addEventListener("change", function (event) {
-      var master = getMaster();
-      if (!master) {
-        event.target.checked = false;
-        setStatus("Game is still loading. Try again when gameplay is active.");
-        return;
-      }
-      if (event.target.checked) {
-        master.gmlspeed_multiplier = (typeof master.gmlspeed_multiplier === "number" ? master.gmlspeed_multiplier : 1) * 2;
-        setStatus("Super speed enabled.");
-      } else {
-        master.gmlspeed_multiplier = 1;
-        setStatus("Super speed disabled.");
-      }
+    panel.querySelector("#super-speed").addEventListener("click", function () {
+      var count = updateRoster(getMaster(), "speed", 10);
+      setStatus(count ? "Boosted speed for " + count + " roster players. Start or replay a match to see the change." : "Could not update roster speed in this game version.");
     });
 
     panel.querySelector("#close-cheat-menu").addEventListener("click", toggleMenu);
@@ -134,16 +160,21 @@
   function toggleMenu() {
     if (!panel) return;
     panel.hidden = !panel.hidden;
+    if (!panel.hidden) setStatus("Choose an option. Changes apply to the active career.");
   }
 
   document.addEventListener("keydown", function (event) {
-    if (event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && event.key && event.key.toLowerCase() === "c") {
+    if (event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
+        event.key && event.key.toLowerCase() === "c") {
       event.preventDefault();
       event.stopImmediatePropagation();
       toggleMenu();
     }
   }, true);
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", createMenu, { once: true });
-  else createMenu();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", createMenu, { once: true });
+  } else {
+    createMenu();
+  }
 })();
