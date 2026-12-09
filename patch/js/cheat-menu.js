@@ -3,8 +3,9 @@
 
   var panel;
   var status;
+  var bulletIndicator;
   var bulletMode = false;
-  var playerStep2Original = null;
+  var bulletTimer = null;
   var bulletMultiplier = 10;
 
   function getMasters() {
@@ -124,59 +125,58 @@
       strength: 10,
       stamina: 10,
       catching: 10,
-      kicking: 10
+      kicking: 10,
+      attitude: 100,
+      condition: 100
     }) : 0;
-    setStatus(count ? "Maxed speed, strength, stamina, catching and kicking for " + count + " players." : "No roster found. Load a career first.");
+    setStatus(count ? "Maxed every roster player: all skills 10, morale 100 and condition 100 (" + count + " players)." : "No roster found. Load a career first.");
   }
 
-  function installBulletSpeed() {
-    if (playerStep2Original) return true;
-    if (typeof gml_Object_obj_player_Step_2 !== "function") return false;
+  function updateBulletSpeed() {
+    if (!bulletMode || typeof GetWithArray !== "function" || typeof global === "undefined" || global.gmlmaster_ball === undefined) return;
+    var balls = GetWithArray(global.gmlmaster_ball);
+    var ball = null;
+    if (balls) for (var b in balls) { if (Object.prototype.hasOwnProperty.call(balls, b) && balls[b]) { ball = balls[b]; break; } }
+    var holder = ball && !ball.gmlis_dead ? ball.gmlholder : -1;
+    var players = GetWithArray(107);
+    if (!players) return;
+    for (var id in players) {
+      if (!Object.prototype.hasOwnProperty.call(players, id)) continue;
+      var player = players[id];
+      if (!player) continue;
+      if (player.__cheatBulletBoosted) { player.gmlmy_accel /= bulletMultiplier; player.__cheatBulletBoosted = false; }
+      if (player.id === holder && ball && (ball.gmlstate === 5 || ball.gmlstate === 6 || ball.gmlstate === 9 || ball.gmlstate === 10 || ball.gmlstate === 19) && typeof player.gmlmy_accel === "number") {
+        player.gmlmy_accel *= bulletMultiplier;
+        player.__cheatBulletBoosted = true;
+      }
+    }
+  }
 
-    playerStep2Original = gml_Object_obj_player_Step_2;
-    gml_Object_obj_player_Step_2 = function (_inst, _other) {
-      var isCarrier = false;
-      var ball;
-      try {
-        if (bulletMode && typeof global !== "undefined" &&
-            global.gmlmaster_ball !== undefined &&
-            typeof yyInst === "function") {
-          ball = yyInst(_inst, _other, global.gmlmaster_ball);
-          isCarrier = !!ball && ball.gmlholder === _inst.id &&
-            !ball.gmlis_dead && (ball.gmlstate === 5 || ball.gmlstate === 6 ||
-              ball.gmlstate === 9 || ball.gmlstate === 10 || ball.gmlstate === 19);
-        }
-      } catch (error) {
-        isCarrier = false;
-      }
-
-      // The game stores the runner's momentum in hspeed/vspeed. Temporarily
-      // unscale it before the normal step, then scale it once for this frame.
-      // This avoids multiplying the already-boosted velocity repeatedly.
-      if (isCarrier) {
-        _inst.hspeed /= bulletMultiplier;
-        _inst.vspeed /= bulletMultiplier;
-      }
-      playerStep2Original.apply(this, arguments);
-      if (isCarrier) {
-        _inst.hspeed *= bulletMultiplier;
-        _inst.vspeed *= bulletMultiplier;
-      }
-    };
-    return true;
+  function stopBulletSpeed() {
+    if (bulletTimer !== null) { clearInterval(bulletTimer); bulletTimer = null; }
+    try {
+      var players = typeof GetWithArray === "function" ? (GetWithArray(107) || []) : [];
+      for (var id in players) { var player = players[id]; if (player && player.__cheatBulletBoosted) { player.gmlmy_accel /= bulletMultiplier; player.__cheatBulletBoosted = false; } }
+    } catch (error) {}
   }
 
   function setBulletMode(enabled) {
-    if (enabled && !installBulletSpeed()) {
-      setStatus("The player movement hook is not ready. Start a live match and try again.");
-      return;
-    }
     bulletMode = enabled;
+    if (bulletMode) {
+      updateBulletSpeed();
+      if (bulletTimer === null) bulletTimer = setInterval(updateBulletSpeed, 16);
+    } else {
+      stopBulletSpeed();
+    }
     var button = panel.querySelector("#bullet-speed");
-    button.textContent = bulletMode ? "Turn off bullet runner (10x)" : "Bullet runner (10x)";
+    button.textContent = bulletMode ? "✓ Bullet runner is ON (10×)" : "Bullet runner (10×)";
+    if (bulletIndicator) {
+      bulletIndicator.hidden = !bulletMode;
+      bulletIndicator.textContent = "✓ RUNNER 10×";
+    }
     setStatus(bulletMode
-      ? "Bullet mode ON: only the player carrying the ball gets 10x movement speed."
-      : "Bullet mode OFF: all players move at normal speed.");
+      ? "RUNNER ON: only the player carrying the ball gets 10× acceleration."
+      : "RUNNER OFF: all players move normally.");
   }
 
   function createMenu() {
@@ -194,7 +194,7 @@
       '<button id="max-morale" type="button">Max team morale</button>' +
       '<button id="max-facilities" type="button">Max facilities</button>' +
       '<button id="perfect-condition" type="button">Restore all condition</button>' +
-      '<button id="max-player-stats" type="button">Max all player stats</button>' +
+      '<button id="max-player-stats" type="button">Max roster players (best stats)</button>' +
       '<button id="bullet-speed" type="button">Bullet runner (10x)</button>' +
       '<button id="close-cheat-menu" type="button">Close</button>' +
       '</div>' +
@@ -209,6 +209,15 @@
       "#cheat-menu .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}" +
       "#cheat-menu label{display:flex;flex-direction:column;gap:6px}#cheat-menu input[type=number]{width:100%;padding:8px;box-sizing:border-box}" +
       "#cheat-menu button{padding:9px 12px;cursor:pointer}#cheat-menu p{min-height:18px;font-size:13px;color:#ddd}";
+    style.textContent +=
+      "#bullet-runner-indicator{position:fixed;z-index:2147483646;top:12px;right:12px;padding:8px 12px;" +
+      "background:#087b35;color:#fff;border:2px solid #8dffad;border-radius:8px;font:bold 14px Arial,sans-serif;" +
+      "box-shadow:0 2px 10px #0008;pointer-events:none}#bullet-runner-indicator[hidden]{display:none}";
+    bulletIndicator = document.createElement("div");
+    bulletIndicator.id = "bullet-runner-indicator";
+    bulletIndicator.textContent = "✓ RUNNER 10×";
+    bulletIndicator.hidden = true;
+    document.body.appendChild(bulletIndicator);
     document.head.appendChild(style);
     document.body.appendChild(panel);
     status = panel.querySelector("#cheat-status");
