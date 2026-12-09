@@ -6,6 +6,7 @@
   var bulletIndicator;
   var bulletMode = false;
   var bulletTimer = null;
+  var runnerHookInstalled = false;
   var bulletMultiplier = 10;
 
   function getMasters() {
@@ -118,56 +119,163 @@
     setStatus(count ? "Restored " + count + " roster players to 100% condition." : "No roster found. Load a career first.");
   }
 
-  function maxPlayerStats() {
+  function fillTeamWithMaxedPlayers() {
     var master = getMaster();
-    var count = master ? setListMaps(master.gmlroster, {
-      speed: 10,
-      strength: 10,
-      stamina: 10,
-      catching: 10,
-      kicking: 10,
-      attitude: 100,
-      condition: 100
-    }) : 0;
-    setStatus(count ? "Maxed every roster player: all skills 10, morale 100 and condition 100 (" + count + " players)." : "No roster found. Load a career first.");
-  }
+    if (!master || !master.gmlroster ||
+        typeof ds_list_size !== "function" ||
+        typeof ds_list_find_value !== "function" ||
+        typeof ds_list_add !== "function" ||
+        typeof gml_Script_s_create_player !== "function" ||
+        typeof ds_map_set !== "function") {
+      setStatus("Load a career first. Player creation is not ready.");
+      return;
+    }
 
-  function updateBulletSpeed() {
-    if (!bulletMode || typeof GetWithArray !== "function" || typeof global === "undefined" || global.gmlmaster_ball === undefined) return;
-    var balls = GetWithArray(global.gmlmaster_ball);
-    var ball = null;
-    if (balls) for (var b in balls) { if (Object.prototype.hasOwnProperty.call(balls, b) && balls[b]) { ball = balls[b]; break; } }
-    var holder = ball && !ball.gmlis_dead ? ball.gmlholder : -1;
-    var players = GetWithArray(107);
-    if (!players) return;
-    for (var id in players) {
-      if (!Object.prototype.hasOwnProperty.call(players, id)) continue;
-      var player = players[id];
-      if (!player) continue;
-      if (player.__cheatBulletBoosted) { player.gmlmy_accel /= bulletMultiplier; player.__cheatBulletBoosted = false; }
-      if (player.id === holder && ball && (ball.gmlstate === 5 || ball.gmlstate === 6 || ball.gmlstate === 9 || ball.gmlstate === 10 || ball.gmlstate === 19) && typeof player.gmlmy_accel === "number") {
-        player.gmlmy_accel *= bulletMultiplier;
-        player.__cheatBulletBoosted = true;
+    var roster = master.gmlroster;
+    var currentSize = ds_list_size(roster);
+    var rosterLimit = Number(master.gmlsalary_cap) > 150 ? 12 : 10;
+    if (currentSize >= rosterLimit) {
+      setListMaps(roster, {
+        speed: 10, strength: 10, stamina: 10, skill: 10,
+        max_speed: 10, max_strength: 10, max_stamina: 10, max_skill: 10,
+        attitude: 100, condition: 100
+      });
+      setStatus("Your roster is already full (" + currentSize + "). All players are now maxed.");
+      return;
+    }
+
+    var counts = {};
+    for (var i = 0; i < currentSize; i++) {
+      var existing = ds_list_find_value(roster, i);
+      if (existing) {
+        var pos = Number(ds_map_find_value(existing, "position"));
+        if (pos >= 1 && pos <= 10) counts[pos] = (counts[pos] || 0) + 1;
       }
     }
+
+    var added = 0;
+    var fallbackPositions = [3, 8, 6, 7, 5, 4, 2, 1, 9, 10];
+    while (ds_list_size(roster) < rosterLimit) {
+      var position = 0;
+      for (var p = 1; p <= 10; p++) {
+        if (!counts[p]) { position = p; break; }
+      }
+      if (!position) {
+        position = fallbackPositions[added % fallbackPositions.length];
+      }
+
+      var playerMap;
+      try {
+        playerMap = gml_Script_s_create_player(master, master, position, 0, 10, 10);
+      } catch (error) {
+        playerMap = null;
+      }
+      if (!playerMap) {
+        setStatus("Added " + added + " players, but the game's player creator failed. Try again from the team screen.");
+        return;
+      }
+
+      var best = {
+        speed: 10, strength: 10, stamina: 10, skill: 10,
+        max_speed: 10, max_strength: 10, max_stamina: 10, max_skill: 10,
+        attitude: 100, condition: 100, max_condition: 100,
+        contract: 8, signed_year: -1, teamid: master.gmlmyteam_id,
+        salary: 0, injury_week: 0, resting: 0
+      };
+      Object.keys(best).forEach(function (key) {
+        ds_map_set(playerMap, key, best[key]);
+      });
+      ds_list_add(roster, playerMap);
+      counts[position] = (counts[position] || 0) + 1;
+      added++;
+    }
+
+    setStatus("Filled your roster to " + rosterLimit + " players. Added " + added + " new players with max stats, morale and condition.");
   }
 
-  function stopBulletSpeed() {
-    if (bulletTimer !== null) { clearInterval(bulletTimer); bulletTimer = null; }
+  function installRunnerHook() {
+    if (runnerHookInstalled) return true;
     try {
-      var players = typeof GetWithArray === "function" ? (GetWithArray(107) || []) : [];
-      for (var id in players) { var player = players[id]; if (player && player.__cheatBulletBoosted) { player.gmlmy_accel /= bulletMultiplier; player.__cheatBulletBoosted = false; } }
-    } catch (error) {}
+      var manager = window._H3;
+      if (!manager || !manager._W72) return false;
+
+      var playerDefinition = null;
+      for (var i = 0; i < manager._W72.length; i++) {
+        var definition = manager._W72[i];
+        if (definition && definition._2F === "obj_player") {
+          playerDefinition = definition;
+          break;
+        }
+      }
+      if (!playerDefinition || !playerDefinition.Event) return false;
+
+      // GameMaker Step End event: event type 7, subtype 3.
+      var stepEndIndex = 0x703;
+      var original = playerDefinition.Event[stepEndIndex];
+      if (typeof original !== "function") return false;
+
+      playerDefinition.Event[stepEndIndex] = function (instance, other) {
+        var ball = null;
+        try {
+          if (typeof global !== "undefined" && global.gmlmaster_ball &&
+              typeof yyInst === "function") {
+            ball = yyInst(instance, other, global.gmlmaster_ball);
+          }
+        } catch (error) {}
+
+        var carrying = !!(
+          bulletMode && ball && !ball.gmlis_dead &&
+          Number(ball.gmlholder) === Number(instance.id) &&
+          (ball.gmlstate === 5 || ball.gmlstate === 6 ||
+           ball.gmlstate === 9 || ball.gmlstate === 10 ||
+           ball.gmlstate === 19) &&
+          instance.gmloffense && !instance.gmldead
+        );
+
+        if (!carrying) return original.call(this, instance, other);
+
+        // Scale velocity only while the original player step calculates it.
+        // Restore the normal values before the next frame, then let the engine
+        // move the carrier with the boosted velocity produced by this frame.
+        var oldH = instance.hspeed;
+        var oldV = instance.vspeed;
+        instance.hspeed = oldH / bulletMultiplier;
+        instance.vspeed = oldV / bulletMultiplier;
+        try {
+          return original.call(this, instance, other);
+        } finally {
+          instance.hspeed *= bulletMultiplier;
+          instance.vspeed *= bulletMultiplier;
+        }
+      };
+
+      runnerHookInstalled = true;
+      return true;
+    } catch (error) {
+      return false;
+    }
   }
 
   function setBulletMode(enabled) {
     bulletMode = enabled;
     if (bulletMode) {
-      updateBulletSpeed();
-      if (bulletTimer === null) bulletTimer = setInterval(updateBulletSpeed, 16);
+      runnerHookInstalled = installRunnerHook();
+      if (!runnerHookInstalled && bulletTimer === null) {
+        bulletTimer = setInterval(function () {
+          if (bulletMode && installRunnerHook()) {
+            clearInterval(bulletTimer);
+            bulletTimer = null;
+            setStatus("Runner ON: the ball carrier now gets 10× movement.");
+          }
+        }, 250);
+      }
     } else {
-      stopBulletSpeed();
+      if (bulletTimer !== null) {
+        clearInterval(bulletTimer);
+        bulletTimer = null;
+      }
     }
+
     var button = panel.querySelector("#bullet-speed");
     button.textContent = bulletMode ? "✓ Bullet runner is ON (10×)" : "Bullet runner (10×)";
     if (bulletIndicator) {
@@ -175,7 +283,9 @@
       bulletIndicator.textContent = "✓ RUNNER 10×";
     }
     setStatus(bulletMode
-      ? "RUNNER ON: only the player carrying the ball gets 10× acceleration."
+      ? (runnerHookInstalled
+          ? "RUNNER ON: only your ball carrier gets 10× movement."
+          : "Runner enabled; waiting for the game's player movement event.")
       : "RUNNER OFF: all players move normally.");
   }
 
@@ -194,7 +304,7 @@
       '<button id="max-morale" type="button">Max team morale</button>' +
       '<button id="max-facilities" type="button">Max facilities</button>' +
       '<button id="perfect-condition" type="button">Restore all condition</button>' +
-      '<button id="max-player-stats" type="button">Max roster players (best stats)</button>' +
+      '<button id="max-player-stats" type="button">Fill team with maxed players</button>' +
       '<button id="bullet-speed" type="button">Bullet runner (10x)</button>' +
       '<button id="close-cheat-menu" type="button">Close</button>' +
       '</div>' +
@@ -226,7 +336,7 @@
     panel.querySelector("#max-morale").addEventListener("click", maxMorale);
     panel.querySelector("#max-facilities").addEventListener("click", maxFacilities);
     panel.querySelector("#perfect-condition").addEventListener("click", perfectCondition);
-    panel.querySelector("#max-player-stats").addEventListener("click", maxPlayerStats);
+    panel.querySelector("#max-player-stats").addEventListener("click", fillTeamWithMaxedPlayers);
     panel.querySelector("#bullet-speed").addEventListener("click", function () {
       setBulletMode(!bulletMode);
     });
