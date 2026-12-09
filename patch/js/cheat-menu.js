@@ -349,10 +349,11 @@
     }
     if (!ball || ball.gmlis_dead) return;
 
+    // Do not gate the boost on a short list of ball animation states.
+    // Those states can change when the carrier turns or moves vertically,
+    // which used to drop the 10x boost while pressing up/down.
     var holder = ball.gmlholder;
-    if (!(ball.gmlstate === 5 || ball.gmlstate === 6 ||
-          ball.gmlstate === 9 || ball.gmlstate === 10 ||
-          ball.gmlstate === 19)) return;
+    if (holder === undefined || holder === null || Number(holder) < 0) return;
 
     for (var playerId in players) {
       if (!Object.prototype.hasOwnProperty.call(players, playerId)) continue;
