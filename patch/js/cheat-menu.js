@@ -213,41 +213,35 @@
     setStatus("Team rebuilt: replaced " + oldSize + " old players with " + added + " brand-new max-stat players.");
   }
 
-  // Hide the native audible control completely, without changing conversions.
-  function hideAudibleControl() {
-    try {
-      var audibles = typeof GetWithArray === "function" ? (GetWithArray( /* obj_btn_audible */ 89) || []) : [];
-      for (var id in audibles) {
-        if (!Object.prototype.hasOwnProperty.call(audibles, id)) continue;
-        if (audibles[id]) audibles[id].visible = false;
-      }
-    } catch (error) {}
+  // Remove the native Audible control by disabling its own GameMaker events.
+  // The object resource's sprite index is not its instance/object ID, so do
+  // not try to find it with GetWithArray(89).
+  if (typeof window.gml_Object_obj_btn_audible_Step_0 === "function") {
+    window.gml_Object_obj_btn_audible_Step_0 = function () {};
   }
-  // The touchback icon is part of the gamepad guide drawing routine.
-  // Replace only that guide with its ordinary kickoff control graphic.
-  if (typeof window.gml_Script_s_draw_gamepad_controls === "function") {
+  if (typeof window.gml_Object_obj_btn_audible_Draw_64 === "function") {
+    window.gml_Object_obj_btn_audible_Draw_64 = function () {};
+  }
+  if (typeof window.gml_Object_obj_btn_audible_Draw_75 === "function") {
+    window.gml_Object_obj_btn_audible_Draw_75 = function () {};
+  }
+
+  // Hide only the special Touchback gamepad hint. Keep every other guide
+  // graphic, including the normal kickoff and passing controls.
+  if (typeof window.gml_Script_s_draw_gamepad_controls === "function" &&
+      typeof window.draw_sprite_ext === "function") {
     var originalGamepadGuide = window.gml_Script_s_draw_gamepad_controls;
     window.gml_Script_s_draw_gamepad_controls = function (_inst, _other) {
-      var ballList = typeof GetWithArray === "function" && typeof global !== "undefined"
-        ? GetWithArray(global.gmlmaster_ball) : null;
-      if (ballList) {
-        for (var id in ballList) {
-          if (!Object.prototype.hasOwnProperty.call(ballList, id) || !ballList[id]) continue;
-          if (ballList[id].gmlstate === 5 && typeof gml_Script_s_is_kickoff === "function" &&
-              typeof gml_Script_s_can_touchback === "function" &&
-              gml_Script_s_is_kickoff(ballList[id], _inst, true) &&
-              gml_Script_s_can_touchback(ballList[id], _inst)) {
-            // Draw the standard non-touchback control hint instead.
-            var os = g_pBuiltIn.get_os_type();
-            draw_sprite_ext(ballList[id], os === 21 ? 225 : 224, 0,
-              _inst.gmldrivedir === -1 ? 232 : 220,
-              _inst.gmldrivedir === -1 ? display_get_gui_width() - 78 : 78,
-              1, 1, 0, 16777215, 1);
-            return;
-          }
-        }
+      var originalDrawSprite = window.draw_sprite_ext;
+      window.draw_sprite_ext = function (_instArg, spriteIndex) {
+        if (spriteIndex === 98) return;
+        return originalDrawSprite.apply(this, arguments);
+      };
+      try {
+        return originalGamepadGuide(_inst, _other);
+      } finally {
+        window.draw_sprite_ext = originalDrawSprite;
       }
-      return originalGamepadGuide(_inst, _other);
     };
   }
 
