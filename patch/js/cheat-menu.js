@@ -299,7 +299,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<h2>Retro Bowl Cheat Menu</h2>' +
+      '<div class="cheat-menu-heading"><h2>Retro Bowl Cheat Menu</h2><span>v1.1</span></div>' +
       '<div class="cheat-grid">' +
       '<label>Coach credits<input id="coach-credit-amount" type="number" min="1" step="1" value="1000"></label>' +
       '<button id="add-coach-credits" type="button">Add coach credits</button>' +
@@ -317,7 +317,7 @@
       "#cheat-menu{position:fixed;z-index:2147483647;left:50%;top:50%;transform:translate(-50%,-50%);" +
       "width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:22px;background:#202020;color:#fff;" +
       "border:2px solid #f4c542;border-radius:10px;box-shadow:0 12px 40px #000;font:16px Arial,sans-serif}" +
-      "#cheat-menu[hidden]{display:none}#cheat-menu h2{margin:0 0 14px;color:#f4c542}" +
+      "#cheat-menu[hidden]{display:none}#cheat-menu .cheat-menu-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}#cheat-menu h2{margin:0 0 14px;color:#f4c542}#cheat-menu .cheat-menu-heading span{margin:0 0 14px;color:#aaa;font-size:12px;font-weight:bold}" +
       "#cheat-menu .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}" +
       "#cheat-menu label{display:flex;flex-direction:column;gap:6px}#cheat-menu input[type=number]{width:100%;padding:8px;box-sizing:border-box}" +
       "#cheat-menu button{padding:9px 12px;cursor:pointer}#cheat-menu p{min-height:18px;font-size:13px;color:#ddd}";
