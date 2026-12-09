@@ -59,6 +59,16 @@
     return changed;
   }
 
+  function maxCoachCredits() {
+    var master = getMaster();
+    if (!master || typeof master.gmlcoach_credit !== "number") {
+      setStatus("Load a career first.");
+      return;
+    }
+    master.gmlcoach_credit = 999999;
+    setStatus("Coach credits set to 999,999.");
+  }
+
   function addCredits() {
     var amount = Number(panel.querySelector("#coach-credit-amount").value);
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -437,37 +447,42 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cheat-menu-heading"><h2>Retro Bowl Cheat Menu</h2><span>v1.3</span></div>' +
-      '<div class="cheat-grid">' +
-      '<label>Coach credits<input id="coach-credit-amount" type="number" min="1" step="1" value="1000"></label>' +
-      '<button id="add-coach-credits" type="button">Add coach credits</button>' +
-      '<button id="max-morale" type="button">Max team morale</button>' +
-      '<button id="max-facilities" type="button">Max facilities</button>' +
-      '<button id="perfect-condition" type="button">Restore all condition</button>' +
-      '<button id="max-current-roster" type="button">Max current roster stats</button>' +
-      '<button id="clear-injuries" type="button">Clear injuries & fatigue</button>' +
-      '<button id="max-player-stats" type="button">Fill team with maxed players</button>' +
-      '<button id="auto-win" type="button">Auto Win (finish match)</button>' +
-      '<button id="choose-one-point" type="button">Choose 1-point kick</button>' +
-      '<button id="choose-two-points" type="button">Choose 2-point try</button>' +
-      '<button id="bullet-speed" type="button">Bullet runner (10x)</button>' +
-      '<button id="close-cheat-menu" type="button">Close</button>' +
-      '</div>' +
-      '<p id="cheat-status" aria-live="polite">Choose an option.</p>';
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.0</span></div>' +
+      '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
+      '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
+      '<div class="cm-section"><div class="cm-section-title"><span>01</span> TEAM & ROSTER</div><div class="cheat-grid">' +
+      '<button class="cm-action cm-feature" id="max-player-stats" type="button"><span class="cm-icon">★</span><span><b>BUILD A GOD SQUAD</b><small>Replace roster with max-stat players</small></span><em>›</em></button>' +
+      '<button class="cm-action" id="max-current-roster" type="button"><span class="cm-icon">↗</span><span><b>Max player stats</b><small>Upgrade current roster</small></span></button>' +
+      '<button class="cm-action" id="max-morale" type="button"><span class="cm-icon">♥</span><span><b>Max morale</b><small>Players and staff to 100</small></span></button>' +
+      '<button class="cm-action" id="perfect-condition" type="button"><span class="cm-icon">✚</span><span><b>Full condition</b><small>Restore player condition</small></span></button>' +
+      '<button class="cm-action" id="clear-injuries" type="button"><span class="cm-icon">＋</span><span><b>Clear injuries</b><small>Recover the whole roster</small></span></button>' +
+      '<button class="cm-action" id="max-facilities" type="button"><span class="cm-icon">⌂</span><span><b>Max facilities</b><small>Training, rehab, stadium</small></span></button>' +
+      '</div></div>' +
+      '<div class="cm-section"><div class="cm-section-title"><span>02</span> CAREER & MATCH</div><div class="cheat-grid">' +
+      '<button class="cm-action cm-feature" id="auto-win" type="button"><span class="cm-icon">🏆</span><span><b>AUTO WIN</b><small>Finish the active match as a win</small></span><em>›</em></button>' +
+      '<button class="cm-action" id="choose-one-point" type="button"><span class="cm-icon">1</span><span><b>Choose 1 point</b><small>Use the normal kick handler</small></span></button>' +
+      '<button class="cm-action" id="choose-two-points" type="button"><span class="cm-icon">2</span><span><b>Choose 2 points</b><small>Use the normal try handler</small></span></button>' +
+      '</div></div>' +
+      '<div class="cm-section"><div class="cm-section-title"><span>03</span> COACH CREDITS</div><div class="cm-credit-row"><label for="coach-credit-amount">Add custom amount</label><input id="coach-credit-amount" type="number" min="1" step="1" value="1000"></div><div class="cm-credit-actions"><button id="add-coach-credits" type="button">＋ Add credits</button><button id="max-coach-credits" type="button">MAX 999,999</button></div></div>' +
+      '<div class="cm-footer"><span>✓ Changes apply to your active career</span><span>SHIFT + C</span></div>' +
+      '<p id="cheat-status" aria-live="polite">Choose a feature to get started.</p>';
 
     var style = document.createElement("style");
     style.textContent =
-      "#cheat-menu{position:fixed;z-index:2147483647;left:50%;top:50%;transform:translate(-50%,-50%);" +
-      "width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:22px;background:#202020;color:#fff;" +
-      "border:2px solid #f4c542;border-radius:10px;box-shadow:0 12px 40px #000;font:16px Arial,sans-serif}" +
-      "#cheat-menu[hidden]{display:none}#cheat-menu .cheat-menu-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}#cheat-menu h2{margin:0 0 14px;color:#f4c542}#cheat-menu .cheat-menu-heading span{margin:0 0 14px;color:#aaa;font-size:12px;font-weight:bold}" +
-      "#cheat-menu .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}" +
-      "#cheat-menu label{display:flex;flex-direction:column;gap:6px}#cheat-menu input[type=number]{width:100%;padding:8px;box-sizing:border-box}" +
-      "#cheat-menu button{padding:9px 12px;cursor:pointer}#cheat-menu p{min-height:18px;font-size:13px;color:#ddd}";
+      "#cheat-menu{--cm-muted:#9eb0c5;position:fixed;z-index:2147483647;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-height:min(92dvh,900px);overflow:auto;padding:clamp(15px,3vw,25px);background:radial-gradient(ellipse at 90% 0%,#263e5c 0%,transparent 42%),linear-gradient(145deg,#14243a,#0b1422 78%);color:#f4f7fb;border:1px solid #536982;border-radius:22px;box-shadow:0 28px 90px #000c,0 0 0 1px #ffffff0c inset;font:14px/1.35 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}";
     style.textContent +=
-      "#bullet-runner-indicator{position:fixed;z-index:2147483646;top:12px;right:12px;padding:8px 12px;" +
-      "background:#087b35;color:#fff;border:2px solid #8dffad;border-radius:8px;font:bold 14px Arial,sans-serif;" +
-      "box-shadow:0 2px 10px #0008;pointer-events:none}#bullet-runner-indicator[hidden]{display:none}";
+      "#cheat-menu[hidden]{display:none}#cheat-menu *{box-sizing:border-box}#cheat-menu .cm-topline{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}#cheat-menu .cm-live{font-size:10px;letter-spacing:2px;font-weight:900;color:#9db1c8}#cheat-menu .cm-live i{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#54e39b;box-shadow:0 0 12px #54e39b}#cheat-menu .cm-version{font-size:10px;font-weight:900;letter-spacing:1px;color:#a8bbd0;background:#ffffff10;border:1px solid #ffffff16;padding:5px 9px;border-radius:20px}";
+    style.textContent +=
+      "#cheat-menu .cm-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:17px}#cheat-menu .cm-eyebrow{font-size:10px;font-weight:900;letter-spacing:3px;color:#ffd45a;margin-bottom:3px}#cheat-menu h2{font-size:clamp(25px,6vw,34px);line-height:1;margin:0;font-weight:950;letter-spacing:-1.5px;color:#fff}#cheat-menu h2 b{color:#ffd45a}#cheat-menu .cm-header p{margin:8px 0 0;color:var(--cm-muted);font-size:12px}#cheat-menu .cm-close{width:36px;height:36px;border-radius:11px;border:1px solid #ffffff22;background:#ffffff0c;color:#fff;font-size:25px;line-height:1;cursor:pointer}";
+    style.textContent +=
+      "#cheat-menu .cm-speedbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 14px;margin-bottom:20px;border:1px solid #a5d5ff35;border-radius:14px;background:linear-gradient(100deg,#1d4560,#1a2d43)}#cheat-menu .cm-speedbar strong{display:block;font-size:12px;letter-spacing:.7px;color:#fff}#cheat-menu .cm-speedbar small{display:block;color:#b8cde0;font-size:10px;margin-top:3px}#cheat-menu .cm-toggle{min-width:90px;padding:9px 12px;border:1px solid #78a9c6;border-radius:10px;background:#10263a;color:#cce9ff;font-weight:900;font-size:11px;cursor:pointer}";
+    style.textContent +=
+      "#cheat-menu .cm-section{margin:0 0 18px}#cheat-menu .cm-section-title{display:flex;align-items:center;gap:9px;margin:0 0 9px;color:#dce8f5;font-size:10px;font-weight:900;letter-spacing:1.5px}#cheat-menu .cm-section-title span{color:#ffd45a;font-variant-numeric:tabular-nums}#cheat-menu .cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cheat-menu .cm-action{min-width:0;min-height:63px;display:flex;align-items:center;gap:10px;text-align:left;padding:10px;border:1px solid #2b4059;border-radius:12px;background:linear-gradient(145deg,#1c3048,#142337);color:#f4f7fb;cursor:pointer;transition:transform .12s,border-color .12s,background .12s}#cheat-menu .cm-action:active{transform:scale(.98)}#cheat-menu .cm-action:hover{border-color:#8aa7c4;background:#243b55}#cheat-menu .cm-action .cm-icon{flex:0 0 30px;width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:#ffffff12;color:#ffd45a;font-size:17px;font-weight:900}#cheat-menu .cm-action b{display:block;font-size:11px;font-weight:850;line-height:1.25}#cheat-menu .cm-action small{display:block;color:var(--cm-muted);font-size:9px;line-height:1.3;margin-top:4px}#cheat-menu .cm-action em{margin-left:auto;color:#ffd45a;font-size:23px;font-style:normal}#cheat-menu .cm-action.cm-feature{grid-column:1/-1;min-height:67px;border-color:#927b42;background:linear-gradient(100deg,#3b3424,#1c2b3d)}#cheat-menu .cm-action.cm-feature .cm-icon{background:#ffd45a20}";
+    style.textContent +=
+      "#cheat-menu .cm-credit-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;color:#dce8f5;font-size:11px}#cheat-menu input[type=number]{width:130px;min-width:0;padding:9px 10px;border:1px solid #3b536d;border-radius:9px;background:#0d1928;color:#fff;font:700 13px system-ui}#cheat-menu .cm-credit-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cheat-menu .cm-credit-actions button{padding:10px;border-radius:10px;border:1px solid #6b8ba8;background:#203b54;color:#fff;font-size:11px;font-weight:900;cursor:pointer}#cheat-menu .cm-credit-actions button:last-child{border-color:#a68a43;background:#4b4024;color:#ffe28a}#cheat-menu .cm-footer{display:flex;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid #ffffff17;color:#93a9c0;font-size:9px}#cheat-menu .cm-footer span:last-child{font-weight:900;letter-spacing:1px;color:#d3dfec}#cheat-menu #cheat-status{min-height:18px;margin:9px 0 0;padding:9px 10px;border-radius:9px;background:#ffffff09;color:#c5d6e7;font-size:11px}";
+    style.textContent +=
+      "#bullet-runner-indicator{position:fixed;z-index:2147483646;top:12px;right:12px;padding:9px 13px;background:linear-gradient(100deg,#087b35,#075b2b);color:#fff;border:1px solid #8dffad;border-radius:10px;font:bold 12px system-ui;box-shadow:0 4px 18px #0008;pointer-events:none}#bullet-runner-indicator[hidden]{display:none}@media(max-width:420px){#cheat-menu .cheat-grid{grid-template-columns:1fr}#cheat-menu .cm-action.cm-feature{grid-column:auto}#cheat-menu .cm-footer{font-size:8px}}@media(orientation:landscape) and (max-height:520px){#cheat-menu{max-height:96dvh;padding:12px}#cheat-menu .cm-header{margin-bottom:9px}#cheat-menu .cm-section{margin-bottom:10px}#cheat-menu .cm-action{min-height:52px}}";
+
     bulletIndicator = document.createElement("div");
     bulletIndicator.id = "bullet-runner-indicator";
     bulletIndicator.textContent = "✓ RUNNER 10×";
@@ -478,6 +493,7 @@
     status = panel.querySelector("#cheat-status");
 
     panel.querySelector("#add-coach-credits").addEventListener("click", addCredits);
+    panel.querySelector("#max-coach-credits").addEventListener("click", maxCoachCredits);
     panel.querySelector("#max-morale").addEventListener("click", maxMorale);
     panel.querySelector("#max-facilities").addEventListener("click", maxFacilities);
     panel.querySelector("#perfect-condition").addEventListener("click", perfectCondition);
@@ -489,6 +505,7 @@
     panel.querySelector("#choose-two-points").addEventListener("click", function () { chooseConversion(true); });
     panel.querySelector("#bullet-speed").addEventListener("click", function () {
       setBulletMode(!bulletMode);
+      panel.querySelector("#bullet-speed").textContent = bulletMode ? "ON · 10×" : "OFF · 10×";
     });
     panel.querySelector("#close-cheat-menu").addEventListener("click", toggleMenu);
   }
