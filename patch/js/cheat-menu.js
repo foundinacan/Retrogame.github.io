@@ -229,35 +229,29 @@
     setStatus("Team rebuilt: replaced " + oldSize + " old players with " + added + " brand-new max-stat players.");
   }
 
-  // Remove the native Audible control by disabling its own GameMaker events.
-  // The object resource's sprite index is not its instance/object ID, so do
-  // not try to find it with GetWithArray(89).
-  if (typeof window.gml_Object_obj_btn_audible_Step_0 === "function") {
-    window.gml_Object_obj_btn_audible_Step_0 = function () {};
-  }
-  if (typeof window.gml_Object_obj_btn_audible_Draw_64 === "function") {
-    window.gml_Object_obj_btn_audible_Draw_64 = function () {};
-  }
-  if (typeof window.gml_Object_obj_btn_audible_Draw_75 === "function") {
-    window.gml_Object_obj_btn_audible_Draw_75 = function () {};
-  }
-
-  // Hide only the special Touchback gamepad hint. Keep every other guide
-  // graphic, including the normal kickoff and passing controls.
-  if (typeof window.gml_Script_s_draw_gamepad_controls === "function" &&
-      typeof window.draw_sprite_ext === "function") {
-    var originalGamepadGuide = window.gml_Script_s_draw_gamepad_controls;
-    window.gml_Script_s_draw_gamepad_controls = function (_inst, _other) {
-      var originalDrawSprite = window.draw_sprite_ext;
-      window.draw_sprite_ext = function (_instArg, spriteIndex) {
-        if (spriteIndex === 98) return;
-        return originalDrawSprite.apply(this, arguments);
-      };
+  // Suppress only the two tutorial popups. Do not disable the Audible button,
+  // touchback gameplay, or the gamepad guide graphics.
+  if (typeof window.gml_Script_s_create_message === "function") {
+    var originalCreateMessage = window.gml_Script_s_create_message;
+    window.gml_Script_s_create_message = function (
+      _inst, _other, title, message, button1, button2,
+      action1, action2, colour, alpha
+    ) {
       try {
-        return originalGamepadGuide(_inst, _other);
-      } finally {
-        window.draw_sprite_ext = originalDrawSprite;
-      }
+        if (typeof window.gml_Script_s_str === "function") {
+          var touchbackText = window.gml_Script_s_str(_inst, _other, "msg_TouchBack");
+          var audibleText = window.gml_Script_s_str(_inst, _other, "msg_Audibles");
+          var audibleHtmlText = window.gml_Script_s_str(_inst, _other, "msg_AudiblesHtml");
+          var audibleQbText = window.gml_Script_s_str(_inst, _other, "msg_AudiblesQB");
+          if (message === touchbackText ||
+              message === audibleText ||
+              message === audibleHtmlText ||
+              message === audibleQbText) {
+            return;
+          }
+        }
+      } catch (error) {}
+      return originalCreateMessage.apply(this, arguments);
     };
   }
 
@@ -353,8 +347,7 @@
   }
 
   // Pause the acceleration loop briefly whenever the player presses the game.
-  // This gives GameMaker's native popup controls (audibles, touchbacks,
-  // conversions) an uncontended input/update window while keeping runner mode on.
+  // This gives GameMaker's native controls an uncontended input/update window.
   function pauseBulletForInput() {
     if (!bulletMode) return;
     if (bulletResumeTimer !== null) clearTimeout(bulletResumeTimer);
