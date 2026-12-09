@@ -212,6 +212,42 @@
     setStatus("Team rebuilt: replaced " + oldSize + " old players with " + added + " brand-new max-stat players.");
   }
 
+  // The native 2-point choice clears its popup but does not resume the
+  // controller's post-touchdown play flow. Intercept only that one script ID;
+  // leave every other native button, audible, and popup handler untouched.
+  function installTwoPointConversionFix() {
+    if (typeof window.script_execute !== "function" ||
+        window.script_execute.__twoPointConversionFix) return;
+
+    var originalScriptExecute = window.script_execute;
+    var wrappedScriptExecute = function (_inst, _other, scriptId) {
+      var result = originalScriptExecute.apply(this, arguments);
+
+      // kgml_Script_btn_response_2pt is script ID 100666 in this game build.
+      if (Number(scriptId) === 100666 &&
+          typeof GetWithArray === "function") {
+        var controllers = GetWithArray(105);
+        if (controllers) {
+          for (var id in controllers) {
+            if (!Object.prototype.hasOwnProperty.call(controllers, id)) continue;
+            var controller = controllers[id];
+            if (controller && !controller.gmlcollege_overtime &&
+                Number(controller.gmldown) >= 6) {
+              controller.gmlcomm_stage = 10;
+              controller.gmlstate = 1;
+              controller.gmlcomm_proceed = true;
+            }
+          }
+        }
+      }
+      return result;
+    };
+    wrappedScriptExecute.__twoPointConversionFix = true;
+    window.script_execute = wrappedScriptExecute;
+  }
+
+  installTwoPointConversionFix();
+
   // The working runner implementation updates the carrier's acceleration
   // directly. The later Step End velocity hook interfered with game movement.
   function updateBulletSpeed() {
