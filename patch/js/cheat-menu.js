@@ -222,15 +222,21 @@
         } catch (error) {}
 
         var ball = null;
+        var controller = null;
         try {
           if (typeof global !== "undefined" && global.gmlmaster_ball &&
               typeof yyInst === "function") {
             ball = yyInst(instance, other, global.gmlmaster_ball);
+            // The player's normal Step events only run during match state 2.
+            // Require that same state so a stale ball-holder ID cannot keep
+            // the 10× boost active in menus, audibles, or between plays.
+            controller = yyInst(instance, other, 105);
           }
         } catch (error) {}
 
         var carrying = !!(
-          bulletMode && instance && ball && !ball.gmlis_dead &&
+          bulletMode && instance && controller && controller.gmlstate === 2 &&
+          ball && !ball.gmlis_dead &&
           Number(ball.gmlholder) === Number(instance.id) &&
           (ball.gmlstate === 5 || ball.gmlstate === 6 ||
            ball.gmlstate === 9 || ball.gmlstate === 10 ||
