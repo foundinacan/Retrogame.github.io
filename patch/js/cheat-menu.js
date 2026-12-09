@@ -203,7 +203,23 @@
       var original = playerDefinition.Event[stepEndIndex];
       if (typeof original !== "function") return false;
 
+      // Remember which player instances were boosted on the previous frame.
+      // This lets us remove the boost before their next Step End event, even
+      // after the ball is released, the game returns to a menu, or the toggle
+      // is switched off.
+      var boostedPlayers = new WeakSet();
+
       playerDefinition.Event[stepEndIndex] = function (instance, other) {
+        var wasBoosted = false;
+        try {
+          wasBoosted = !!(instance && boostedPlayers.has(instance));
+          if (wasBoosted) {
+            instance.hspeed /= bulletMultiplier;
+            instance.vspeed /= bulletMultiplier;
+            boostedPlayers.delete(instance);
+          }
+        } catch (error) {}
+
         var ball = null;
         try {
           if (typeof global !== "undefined" && global.gmlmaster_ball &&
@@ -213,29 +229,24 @@
         } catch (error) {}
 
         var carrying = !!(
-          bulletMode && ball && !ball.gmlis_dead &&
+          bulletMode && instance && ball && !ball.gmlis_dead &&
           Number(ball.gmlholder) === Number(instance.id) &&
           (ball.gmlstate === 5 || ball.gmlstate === 6 ||
            ball.gmlstate === 9 || ball.gmlstate === 10 ||
            ball.gmlstate === 19) &&
-          instance.gmloffense && !instance.gmldead
+          instance.gmloffense && !instance.gmldead &&
+          instance.visible !== false
         );
 
-        if (!carrying) return original.call(this, instance, other);
-
-        // Scale velocity only while the original player step calculates it.
-        // Restore the normal values before the next frame, then let the engine
-        // move the carrier with the boosted velocity produced by this frame.
-        var oldH = instance.hspeed;
-        var oldV = instance.vspeed;
-        instance.hspeed = oldH / bulletMultiplier;
-        instance.vspeed = oldV / bulletMultiplier;
-        try {
-          return original.call(this, instance, other);
-        } finally {
+        // Run the game's movement logic at normal speed first. Only apply the
+        // multiplier to a live ball carrier during active player movement.
+        var result = original.call(this, instance, other);
+        if (carrying) {
           instance.hspeed *= bulletMultiplier;
           instance.vspeed *= bulletMultiplier;
+          try { boostedPlayers.add(instance); } catch (error) {}
         }
+        return result;
       };
 
       runnerHookInstalled = true;
