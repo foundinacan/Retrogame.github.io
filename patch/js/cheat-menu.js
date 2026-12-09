@@ -59,6 +59,12 @@
     return changed;
   }
 
+  function fullTeamRecovery() {
+    maxMorale();
+    clearInjuriesAndFatigue();
+    setStatus("FULL RECOVERY complete: morale restored, injuries cleared, and condition set to 100%.");
+  }
+
   function maxCoachCredits() {
     var master = getMaster();
     if (!master || typeof master.gmlcoach_credit !== "number") {
@@ -456,6 +462,7 @@
       '<button class="cm-action" id="max-morale" type="button"><span class="cm-icon">♥</span><span><b>Max morale</b><small>Players and staff to 100</small></span></button>' +
       '<button class="cm-action" id="perfect-condition" type="button"><span class="cm-icon">✚</span><span><b>Full condition</b><small>Restore player condition</small></span></button>' +
       '<button class="cm-action" id="clear-injuries" type="button"><span class="cm-icon">＋</span><span><b>Clear injuries</b><small>Recover the whole roster</small></span></button>' +
+      '<button class="cm-action cm-feature" id="full-team-recovery" type="button"><span class="cm-icon">✦</span><span><b>FULL TEAM RECOVERY</b><small>One tap: max morale, clear injuries, restore condition</small></span><em>›</em></button>' +
       '<button class="cm-action" id="max-facilities" type="button"><span class="cm-icon">⌂</span><span><b>Max facilities</b><small>Training, rehab, stadium</small></span></button>' +
       '</div></div>' +
       '<div class="cm-section"><div class="cm-section-title"><span>02</span> CAREER & MATCH</div><div class="cheat-grid">' +
@@ -499,6 +506,7 @@
     panel.querySelector("#perfect-condition").addEventListener("click", perfectCondition);
     panel.querySelector("#max-current-roster").addEventListener("click", maxCurrentRoster);
     panel.querySelector("#clear-injuries").addEventListener("click", clearInjuriesAndFatigue);
+    panel.querySelector("#full-team-recovery").addEventListener("click", fullTeamRecovery);
     panel.querySelector("#max-player-stats").addEventListener("click", fillTeamWithMaxedPlayers);
     panel.querySelector("#auto-win").addEventListener("click", autoWin);
     panel.querySelector("#choose-one-point").addEventListener("click", function () { chooseConversion(false); });
