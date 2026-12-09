@@ -119,6 +119,36 @@
     setStatus(count ? "Restored " + count + " roster players to 100% condition." : "No roster found. Load a career first.");
   }
 
+  function maxCurrentRoster() {
+    var master = getMaster();
+    if (!master || !master.gmlroster) {
+      setStatus("Load a career first.");
+      return;
+    }
+    var changed = setListMaps(master.gmlroster, {
+      speed: 10, strength: 10, stamina: 10, skill: 10,
+      max_speed: 10, max_strength: 10, max_stamina: 10, max_skill: 10,
+      attitude: 100, condition: 100, max_condition: 100
+    });
+    setStatus(changed
+      ? "Maxed stats for " + changed + " current roster players. Existing players were kept."
+      : "No player records found. Load a career first.");
+  }
+
+  function clearInjuriesAndFatigue() {
+    var master = getMaster();
+    if (!master || !master.gmlroster) {
+      setStatus("Load a career first.");
+      return;
+    }
+    var changed = setListMaps(master.gmlroster, {
+      condition: 100, injury_week: 0, resting: 0
+    });
+    setStatus(changed
+      ? "Cleared injuries and restored condition for " + changed + " players."
+      : "No player records found. Load a career first.");
+  }
+
   function fillTeamWithMaxedPlayers() {
     var master = getMaster();
     if (!master || !master.gmlroster ||
@@ -299,13 +329,15 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cheat-menu-heading"><h2>Retro Bowl Cheat Menu</h2><span>v1.1</span></div>' +
+      '<div class="cheat-menu-heading"><h2>Retro Bowl Cheat Menu</h2><span>v1.2</span></div>' +
       '<div class="cheat-grid">' +
       '<label>Coach credits<input id="coach-credit-amount" type="number" min="1" step="1" value="1000"></label>' +
       '<button id="add-coach-credits" type="button">Add coach credits</button>' +
       '<button id="max-morale" type="button">Max team morale</button>' +
       '<button id="max-facilities" type="button">Max facilities</button>' +
       '<button id="perfect-condition" type="button">Restore all condition</button>' +
+      '<button id="max-current-roster" type="button">Max current roster stats</button>' +
+      '<button id="clear-injuries" type="button">Clear injuries & fatigue</button>' +
       '<button id="max-player-stats" type="button">Fill team with maxed players</button>' +
       '<button id="bullet-speed" type="button">Bullet runner (10x)</button>' +
       '<button id="close-cheat-menu" type="button">Close</button>' +
@@ -338,6 +370,8 @@
     panel.querySelector("#max-morale").addEventListener("click", maxMorale);
     panel.querySelector("#max-facilities").addEventListener("click", maxFacilities);
     panel.querySelector("#perfect-condition").addEventListener("click", perfectCondition);
+    panel.querySelector("#max-current-roster").addEventListener("click", maxCurrentRoster);
+    panel.querySelector("#clear-injuries").addEventListener("click", clearInjuriesAndFatigue);
     panel.querySelector("#max-player-stats").addEventListener("click", fillTeamWithMaxedPlayers);
     panel.querySelector("#bullet-speed").addEventListener("click", function () {
       setBulletMode(!bulletMode);
@@ -363,6 +397,15 @@
       // the game's own keyboard/UI handlers must continue receiving input.
       event.preventDefault();
       toggleMenu();
+    }
+  }, false);
+
+  // Escape closes only the cheat panel; it does not interfere with game input
+  // while the panel is hidden.
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && panel && !panel.hidden) {
+      event.preventDefault();
+      panel.hidden = true;
     }
   }, false);
 
