@@ -9,6 +9,7 @@
   var bulletMultiplier = 10;
   var infiniteCondition = false;
   var conditionTimer = null;
+  var menuLauncher;
 
   function getMasters() {
     try {
@@ -76,8 +77,9 @@
   }
 
   function addCredits() {
-    var amount = Number(panel.querySelector("#coach-credit-amount").value);
-    if (!Number.isFinite(amount) || amount <= 0) {
+    var rawAmount = String(panel.querySelector("#coach-credit-amount").value || "").replace(/[,_\\s]/g, "");
+    var amount = Number(rawAmount);
+    if (!/^\\d+$/.test(rawAmount) || !Number.isSafeInteger(amount) || amount <= 0) {
       setStatus("Enter a positive amount.");
       return;
     }
@@ -86,7 +88,6 @@
       setStatus("Load a career first.");
       return;
     }
-    amount = Math.floor(amount);
     master.gmlcoach_credit += amount;
     setStatus("Added " + amount.toLocaleString() + " coach credits.");
   }
@@ -134,6 +135,83 @@
     var master = getMaster();
     var count = master ? setListMaps(master.gmlroster, { condition: 100 }) : 0;
     setStatus(count ? "Restored " + count + " roster players to 100% condition." : "No roster found. Load a career first.");
+  }
+
+  function maxFans() {
+    var master = getMaster();
+    if (!master) return setStatus("Load a career first.");
+    var changed = [];
+    Object.keys(master).forEach(function (key) {
+      if (!/fan/i.test(key) || typeof master[key] !== "number") return;
+      master[key] = /morale|happiness|approval/i.test(key) ? 100 : 999999;
+      changed.push(key);
+    });
+    setStatus(changed.length
+      ? "Maxed fan settings: " + changed.join(", ") + "."
+      : "No fan counter was exposed by this game version; no data was changed.");
+  }
+
+  function maxCoaches() {
+    var master = getMaster();
+    if (!master || !master.gmlstafflist) return setStatus("Load a career first. No coaching staff list was found.");
+    var changed = setListMaps(master.gmlstafflist, {
+      attitude: 100, skill: 10, max_skill: 10, level: 10, rating: 10
+    });
+    setStatus(changed
+      ? "Upgraded " + changed + " coaching staff records."
+      : "No coach records found. Load a career first.");
+  }
+
+  function awardChampionshipBadges() {
+    var master = getMaster();
+    if (!master || !master.gmlroster) return setStatus("Load a career first.");
+    if (typeof ds_list_size !== "function" || typeof ds_list_find_value !== "function" ||
+        typeof ds_map_exists !== "function" || typeof ds_map_set !== "function") {
+      return setStatus("This game build does not expose editable player award fields.");
+    }
+    var changed = 0;
+    var possibleFields = ["champion", "championship", "championships", "ring", "rings", "super_bowl", "superbowl", "badge"];
+    try {
+      for (var i = 0; i < ds_list_size(master.gmlroster); i++) {
+        var player = ds_list_find_value(master.gmlroster, i);
+        if (!player) continue;
+        var awarded = false;
+        possibleFields.forEach(function (field) {
+          try {
+            if (ds_map_exists(player, field)) {
+              ds_map_set(player, field, field === "championships" || field === "rings" ? 1 : 1);
+              awarded = true;
+            }
+          } catch (error) {}
+        });
+        if (awarded) changed++;
+      }
+    } catch (error) {}
+    setStatus(changed
+      ? "Championship award flags set on " + changed + " players."
+      : "This game version does not expose championship badge fields, so no player data was changed.");
+  }
+
+  function hardRefresh() {
+    setStatus("Clearing this game's cached files…");
+    var cleanup = [];
+    try {
+      if (window.caches && caches.keys) {
+        cleanup.push(caches.keys().then(function (keys) {
+          return Promise.all(keys.map(function (key) { return caches.delete(key); }));
+        }));
+      }
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        cleanup.push(navigator.serviceWorker.getRegistrations().then(function (registrations) {
+          return Promise.all(registrations.map(function (registration) { return registration.unregister(); }));
+        }));
+      }
+    } catch (error) {}
+    Promise.all(cleanup).catch(function () {}).then(function () {
+      var url = new URL(window.location.href);
+      url.searchParams.set("hardrefresh", String(Date.now()));
+      window.location.replace(url.toString());
+    });
   }
 
   function maxCurrentRoster() {
@@ -438,7 +516,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.3</span></div>' +
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.4</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
       '<div class="cm-section"><div class="cm-section-title"><span>01</span> TEAM & ROSTER</div><div class="cheat-grid">' +
@@ -451,12 +529,16 @@
       '<button class="cm-action" id="max-facilities" type="button"><span class="cm-icon">⌂</span><span><b>Max facilities</b><small>Training, rehab, stadium</small></span></button>' +
       '</div></div>' +
       '<div class="cm-section"><div class="cm-section-title"><span>02</span> CAREER & MATCH</div><div class="cheat-grid">' +
+      '<button class="cm-action" id="max-fans" type="button"><span class="cm-icon">★</span><span><b>MAX FANS</b><small>Max fan count and fan morale when available</small></span></button>' +
+      '<button class="cm-action" id="max-coaches" type="button"><span class="cm-icon">♟</span><span><b>BEST COACHES</b><small>Upgrade coaching staff ratings</small></span></button>' +
+      '<button class="cm-action" id="champion-badges" type="button"><span class="cm-icon">🏆</span><span><b>CHAMPION BADGES</b><small>Add championship flags when supported</small></span></button>' +
+      '<button class="cm-action" id="hard-refresh" type="button"><span class="cm-icon">↻</span><span><b>HARD REFRESH</b><small>Clear cached game files and reload</small></span></button>' +
       '<button class="cm-action cm-feature" id="auto-win" type="button"><span class="cm-icon">🏆</span><span><b>AUTO WIN</b><small>Finish the active match as a win</small></span><em>›</em></button>' +
       '</div></div>' +
       '<div class="cm-section"><div class="cm-section-title"><span>03</span> PLAYER BOOSTS</div><div class="cheat-grid">' +
       '<button class="cm-action cm-feature" id="infinite-condition" type="button"><span class="cm-icon">∞</span><span><b>INFINITE CONDITION</b><small>Keep your roster at 100% condition automatically</small></span><em>›</em></button>' +
       '</div></div>' +
-      '<div class="cm-section"><div class="cm-section-title"><span>04</span> COACH CREDITS</div><div class="cm-credit-row"><label for="coach-credit-amount">Add custom amount</label><input id="coach-credit-amount" type="number" min="1" step="1" value="1000"></div><div class="cm-credit-actions"><button id="add-coach-credits" type="button">＋ Add credits</button><button id="max-coach-credits" type="button">MAX 999,999</button></div></div>' +
+      '<div class="cm-section"><div class="cm-section-title"><span>04</span> COACH CREDITS</div><div class="cm-credit-row"><label for="coach-credit-amount">Add any amount</label><input id="coach-credit-amount" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" spellcheck="false" value="1000" aria-label="Coach credits amount"></div><div class="cm-credit-actions"><button id="add-coach-credits" type="button">＋ Add credits</button><button id="max-coach-credits" type="button">MAX 999,999</button></div></div>' +
       '<div class="cm-footer"><span>✓ Changes apply to your active career</span><span>SHIFT + C</span></div>' +
       '<p id="cheat-status" aria-live="polite">Choose a feature to get started.</p>';
 
@@ -474,6 +556,7 @@
     style.textContent +=
       "#cheat-menu .cm-credit-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;color:#dce8f5;font-size:11px}#cheat-menu input[type=number]{width:130px;min-width:0;padding:9px 10px;border:1px solid #3b536d;border-radius:9px;background:#0d1928;color:#fff;font:700 13px system-ui}#cheat-menu .cm-credit-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cheat-menu .cm-credit-actions button{padding:10px;border-radius:10px;border:1px solid #6b8ba8;background:#203b54;color:#fff;font-size:11px;font-weight:900;cursor:pointer}#cheat-menu .cm-credit-actions button:last-child{border-color:#a68a43;background:#4b4024;color:#ffe28a}#cheat-menu .cm-footer{display:flex;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid #ffffff17;color:#93a9c0;font-size:9px}#cheat-menu .cm-footer span:last-child{font-weight:900;letter-spacing:1px;color:#d3dfec}#cheat-menu #cheat-status{min-height:18px;margin:9px 0 0;padding:9px 10px;border-radius:9px;background:#ffffff09;color:#c5d6e7;font-size:11px}";
     style.textContent +=
+      "#cheat-menu{left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right))/2);width:min(600px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 28px));padding:clamp(18px,3.2vw,28px)}#cheat-menu .cm-action b{font-size:12px;line-height:1.35}#cheat-menu .cm-action small{font-size:10px;line-height:1.4}#cheat-menu .cm-section-title{font-size:11px}#cheat-menu #cheat-status{font-size:12px;line-height:1.45}#cheat-menu .cm-credit-row{font-size:12px}#cheat-menu input[type=text]{width:150px;min-width:0;padding:11px 12px;border:2px solid #fff;border-radius:2px;background:#123db5;color:#fff;font:700 16px monospace;box-shadow:inset 2px 2px 0 #0b2e91}#cheat-menu-launcher{position:fixed;z-index:2147483645;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:42px;height:42px;border:2px solid #fff;border-radius:4px;background:#174bd0;color:#f2e900;font:900 22px monospace;box-shadow:3px 3px 0 #102b79;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}#cheat-menu-launcher:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #102b79}#cheat-menu-launcher:focus-visible{outline:3px dashed #f2e900;outline-offset:3px}" +
       "#bullet-runner-indicator{position:fixed;z-index:2147483646;top:12px;right:12px;padding:9px 13px;background:linear-gradient(100deg,#087b35,#075b2b);color:#fff;border:1px solid #8dffad;border-radius:10px;font:bold 12px system-ui;box-shadow:0 4px 18px #0008;pointer-events:none}#bullet-runner-indicator[hidden]{display:none}@media(max-width:420px){#cheat-menu .cheat-grid{grid-template-columns:1fr}#cheat-menu .cm-action.cm-feature{grid-column:auto}#cheat-menu .cm-footer{font-size:8px}}@media(orientation:landscape) and (max-height:520px){#cheat-menu{max-height:96dvh;padding:12px}#cheat-menu .cm-header{margin-bottom:9px}#cheat-menu .cm-section{margin-bottom:10px}#cheat-menu .cm-action{min-height:52px}}";
 
 
@@ -489,6 +572,15 @@
       "#bullet-runner-indicator{border:3px solid #fff;border-radius:2px;background:#174bd0;color:#f2e900;font-family:monospace;box-shadow:4px 4px 0 #102b79}#cheat-menu button:focus-visible,#cheat-menu input:focus-visible{outline:3px dashed #f2e900;outline-offset:3px}";
 
 
+    menuLauncher = document.createElement("button");
+    menuLauncher.id = "cheat-menu-launcher";
+    menuLauncher.type = "button";
+    menuLauncher.setAttribute("aria-label", "Open cheat menu");
+    menuLauncher.title = "Open cheat menu";
+    menuLauncher.textContent = "⚙";
+    menuLauncher.addEventListener("click", toggleMenu);
+    document.body.appendChild(menuLauncher);
+
     bulletIndicator = document.createElement("div");
     bulletIndicator.id = "bullet-runner-indicator";
     bulletIndicator.textContent = "✓ RUNNER 10×";
@@ -500,6 +592,11 @@
 
     panel.querySelector("#add-coach-credits").addEventListener("click", addCredits);
     panel.querySelector("#max-coach-credits").addEventListener("click", maxCoachCredits);
+    panel.querySelector("#max-fans").addEventListener("click", maxFans);
+    panel.querySelector("#max-coaches").addEventListener("click", maxCoaches);
+    panel.querySelector("#champion-badges").addEventListener("click", awardChampionshipBadges);
+    panel.querySelector("#hard-refresh").addEventListener("click", hardRefresh);
+    panel.querySelector("#coach-credit-amount").addEventListener("focus", function () { this.select(); });
     panel.querySelector("#max-morale").addEventListener("click", maxMorale);
     panel.querySelector("#max-facilities").addEventListener("click", maxFacilities);
     panel.querySelector("#perfect-condition").addEventListener("click", perfectCondition);
