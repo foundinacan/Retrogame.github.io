@@ -136,6 +136,22 @@
       : "No player records found. Load a career first.");
   }
 
+  // Call the game's native conversion handlers from the cheat menu.
+  function chooseConversion(twoPoints) {
+    var master = getMaster();
+    var controllers = typeof GetWithArray === "function" ? GetWithArray(105) : null;
+    if (!master || !controllers) { setStatus("Load a career and reach the conversion choice first."); return; }
+    var active = false;
+    for (var id in controllers) {
+      if (Object.prototype.hasOwnProperty.call(controllers, id) && controllers[id] && controllers[id].gmlstate === 2) active = true;
+    }
+    if (!active) { setStatus("The 1-point / 2-point choice is only available after a touchdown."); return; }
+    var action = twoPoints ? window.gml_Script_btn_match_goforit : window.gml_Script_btn_match_gofor1pt;
+    if (typeof action !== "function") { setStatus("The game's conversion handler is not available."); return; }
+    try { action(master, master); setStatus(twoPoints ? "Selected the 2-point attempt." : "Selected the 1-point kick."); }
+    catch (error) { setStatus("Could not select the conversion. Use the game's normal button."); }
+  }
+
   function clearInjuriesAndFatigue() {
     var master = getMaster();
     if (!master || !master.gmlroster) {
@@ -348,10 +364,12 @@
       if (!bulletMode || bulletTimer !== null) return;
       updateBulletSpeed();
       bulletTimer = setInterval(updateBulletSpeed, 16);
-    }, 500);
+    }, 1800);
   }
 
   document.addEventListener("pointerdown", pauseBulletForInput, true);
+  document.addEventListener("touchstart", pauseBulletForInput, true);
+  document.addEventListener("keydown", pauseBulletForInput, true);
 
   function setBulletMode(enabled) {
     bulletMode = enabled;
@@ -397,6 +415,8 @@
       '<button id="max-current-roster" type="button">Max current roster stats</button>' +
       '<button id="clear-injuries" type="button">Clear injuries & fatigue</button>' +
       '<button id="max-player-stats" type="button">Fill team with maxed players</button>' +
+      '<button id="choose-one-point" type="button">Choose 1-point kick</button>' +
+      '<button id="choose-two-points" type="button">Choose 2-point try</button>' +
       '<button id="bullet-speed" type="button">Bullet runner (10x)</button>' +
       '<button id="close-cheat-menu" type="button">Close</button>' +
       '</div>' +
@@ -431,6 +451,8 @@
     panel.querySelector("#max-current-roster").addEventListener("click", maxCurrentRoster);
     panel.querySelector("#clear-injuries").addEventListener("click", clearInjuriesAndFatigue);
     panel.querySelector("#max-player-stats").addEventListener("click", fillTeamWithMaxedPlayers);
+    panel.querySelector("#choose-one-point").addEventListener("click", function () { chooseConversion(false); });
+    panel.querySelector("#choose-two-points").addEventListener("click", function () { chooseConversion(true); });
     panel.querySelector("#bullet-speed").addEventListener("click", function () {
       setBulletMode(!bulletMode);
     });
