@@ -6,6 +6,7 @@
   var bulletIndicator;
   var bulletMode = false;
   var bulletTimer = null;
+  var bulletResumeTimer = null;
   var runnerHookInstalled = false;
   var bulletMultiplier = 10;
 
@@ -303,8 +304,29 @@
     } catch (error) {}
   }
 
+  // Pause the acceleration loop briefly whenever the player presses the game.
+  // This gives GameMaker's native popup controls (audibles, touchbacks,
+  // conversions) an uncontended input/update window while keeping runner mode on.
+  function pauseBulletForInput() {
+    if (!bulletMode) return;
+    if (bulletResumeTimer !== null) clearTimeout(bulletResumeTimer);
+    stopBulletSpeed();
+    bulletResumeTimer = setTimeout(function () {
+      bulletResumeTimer = null;
+      if (!bulletMode || bulletTimer !== null) return;
+      updateBulletSpeed();
+      bulletTimer = setInterval(updateBulletSpeed, 16);
+    }, 500);
+  }
+
+  document.addEventListener("pointerdown", pauseBulletForInput, true);
+
   function setBulletMode(enabled) {
     bulletMode = enabled;
+    if (!enabled && bulletResumeTimer !== null) {
+      clearTimeout(bulletResumeTimer);
+      bulletResumeTimer = null;
+    }
     if (bulletMode) {
       updateBulletSpeed();
       if (bulletTimer === null) {
