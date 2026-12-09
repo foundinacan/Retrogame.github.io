@@ -136,6 +136,45 @@
       : "No player records found. Load a career first.");
   }
 
+  // Finish the active career game as a win for the human team, using the
+  // game's own end-of-match routine so the result is recorded normally.
+  function autoWin() {
+    var controllers = typeof GetWithArray === "function" ? GetWithArray(105) : null;
+    var controller = null;
+    if (controllers) {
+      for (var id in controllers) {
+        if (Object.prototype.hasOwnProperty.call(controllers, id) &&
+            controllers[id] && controllers[id].gmlstate === 2) {
+          controller = controllers[id];
+          break;
+        }
+      }
+    }
+    if (!controller || !Array.isArray(controller.gmlteam_score) ||
+        typeof window.gml_Script_s_end_match !== "function") {
+      setStatus("Start a career game first, then use Auto Win during the match.");
+      return;
+    }
+
+    var humanTeam = Number(controller.gmlhuman_team);
+    if (humanTeam !== 0 && humanTeam !== 1) {
+      setStatus("Could not identify your team in this match.");
+      return;
+    }
+
+    var scores = controller.gmlteam_score;
+    var opponent = humanTeam === 0 ? 1 : 0;
+    scores[humanTeam] = Math.max(50, Number(scores[opponent] || 0) + 1);
+    scores[opponent] = 0;
+
+    try {
+      window.gml_Script_s_end_match(controller, getMaster() || controller, 1);
+      setStatus("Auto Win applied. Your win is being recorded.");
+    } catch (error) {
+      setStatus("Could not finish the match automatically. Your score was changed; finish the game normally.");
+    }
+  }
+
   // Call the game's native conversion handlers from the cheat menu.
   function chooseConversion(twoPoints) {
     var master = getMaster();
@@ -398,7 +437,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cheat-menu-heading"><h2>Retro Bowl Cheat Menu</h2><span>v1.2</span></div>' +
+      '<div class="cheat-menu-heading"><h2>Retro Bowl Cheat Menu</h2><span>v1.3</span></div>' +
       '<div class="cheat-grid">' +
       '<label>Coach credits<input id="coach-credit-amount" type="number" min="1" step="1" value="1000"></label>' +
       '<button id="add-coach-credits" type="button">Add coach credits</button>' +
@@ -408,6 +447,7 @@
       '<button id="max-current-roster" type="button">Max current roster stats</button>' +
       '<button id="clear-injuries" type="button">Clear injuries & fatigue</button>' +
       '<button id="max-player-stats" type="button">Fill team with maxed players</button>' +
+      '<button id="auto-win" type="button">Auto Win (finish match)</button>' +
       '<button id="choose-one-point" type="button">Choose 1-point kick</button>' +
       '<button id="choose-two-points" type="button">Choose 2-point try</button>' +
       '<button id="bullet-speed" type="button">Bullet runner (10x)</button>' +
@@ -444,6 +484,7 @@
     panel.querySelector("#max-current-roster").addEventListener("click", maxCurrentRoster);
     panel.querySelector("#clear-injuries").addEventListener("click", clearInjuriesAndFatigue);
     panel.querySelector("#max-player-stats").addEventListener("click", fillTeamWithMaxedPlayers);
+    panel.querySelector("#auto-win").addEventListener("click", autoWin);
     panel.querySelector("#choose-one-point").addEventListener("click", function () { chooseConversion(false); });
     panel.querySelector("#choose-two-points").addEventListener("click", function () { chooseConversion(true); });
     panel.querySelector("#bullet-speed").addEventListener("click", function () {
