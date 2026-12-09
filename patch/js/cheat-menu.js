@@ -77,9 +77,9 @@
   }
 
   function addCredits() {
-    var rawAmount = String(panel.querySelector("#coach-credit-amount").value || "").replace(/[,_\\s]/g, "");
+    var rawAmount = String(panel.querySelector("#coach-credit-amount").value || "").replace(/[,_\s]/g, "");
     var amount = Number(rawAmount);
-    if (!/^\\d+$/.test(rawAmount) || !Number.isSafeInteger(amount) || amount <= 0) {
+    if (!/^\d+$/.test(rawAmount) || !Number.isSafeInteger(amount) || amount <= 0) {
       setStatus("Enter a positive amount.");
       return;
     }
