@@ -182,105 +182,79 @@
     setStatus("Team rebuilt: replaced " + oldSize + " old players with " + added + " brand-new max-stat players.");
   }
 
-  function installRunnerHook() {
-    if (runnerHookInstalled) return true;
-    try {
-      var manager = window._H3;
-      if (!manager || !manager._W72) return false;
+  // The working runner implementation updates the carrier's acceleration
+  // directly. The later Step End velocity hook interfered with game movement.
+  function updateBulletSpeed() {
+    if (!bulletMode || typeof GetWithArray !== "function" ||
+        typeof global === "undefined" || global.gmlmaster_ball === undefined) return;
 
-      var playerDefinition = null;
-      for (var i = 0; i < manager._W72.length; i++) {
-        var definition = manager._W72[i];
-        if (definition && definition._2F === "obj_player") {
-          playerDefinition = definition;
+    var balls = GetWithArray(global.gmlmaster_ball);
+    var ball = null;
+    if (balls) {
+      for (var b in balls) {
+        if (Object.prototype.hasOwnProperty.call(balls, b) && balls[b]) {
+          ball = balls[b];
           break;
         }
       }
-      if (!playerDefinition || !playerDefinition.Event) return false;
+    }
 
-      // GameMaker Step End event: event type 3, subtype 2.
-      // 0x703 is the player's Animation End event, so never hook that.
-      var stepEndIndex = 0x302;
-      var original = playerDefinition.Event[stepEndIndex];
-      if (typeof original !== "function") return false;
+    var holder = ball && !ball.gmlis_dead ? ball.gmlholder : -1;
+    var players = GetWithArray(107);
+    if (!players) return;
 
-      // Remember which player instances were boosted on the previous frame.
-      // This lets us remove the boost before their next Step End event, even
-      // after the ball is released, the game returns to a menu, or the toggle
-      // is switched off.
-      var boostedPlayers = new WeakSet();
+    for (var id in players) {
+      if (!Object.prototype.hasOwnProperty.call(players, id)) continue;
+      var player = players[id];
+      if (!player) continue;
 
-      playerDefinition.Event[stepEndIndex] = function (instance, other) {
-        var wasBoosted = false;
-        try {
-          wasBoosted = !!(instance && boostedPlayers.has(instance));
-          if (wasBoosted) {
-            instance.hspeed /= bulletMultiplier;
-            instance.vspeed /= bulletMultiplier;
-            boostedPlayers.delete(instance);
-          }
-        } catch (error) {}
+      if (player.__cheatBulletBoosted) {
+        if (typeof player.gmlmy_accel === "number") {
+          player.gmlmy_accel /= bulletMultiplier;
+        }
+        player.__cheatBulletBoosted = false;
+      }
 
-        var ball = null;
-        var controller = null;
-        try {
-          if (typeof global !== "undefined" && global.gmlmaster_ball &&
-              typeof yyInst === "function") {
-            ball = yyInst(instance, other, global.gmlmaster_ball);
-            // The player's normal Step events only run during match state 2.
-            // Require that same state so a stale ball-holder ID cannot keep
-            // the 10× boost active in menus, audibles, or between plays.
-            controller = yyInst(instance, other, 105);
-          }
-        } catch (error) {}
-
-        var carrying = !!(
-          bulletMode && instance && controller && controller.gmlstate === 2 &&
-          ball && !ball.gmlis_dead &&
-          Number(ball.gmlholder) === Number(instance.id) &&
+      if (player.id === holder && ball &&
           (ball.gmlstate === 5 || ball.gmlstate === 6 ||
            ball.gmlstate === 9 || ball.gmlstate === 10 ||
            ball.gmlstate === 19) &&
-          instance.gmloffense && !instance.gmldead &&
-          instance.visible !== false
-        );
-
-        // Run the game's movement logic at normal speed first. Only apply the
-        // multiplier to a live ball carrier during active player movement.
-        var result = original.call(this, instance, other);
-        if (carrying) {
-          instance.hspeed *= bulletMultiplier;
-          instance.vspeed *= bulletMultiplier;
-          try { boostedPlayers.add(instance); } catch (error) {}
-        }
-        return result;
-      };
-
-      runnerHookInstalled = true;
-      return true;
-    } catch (error) {
-      return false;
+          typeof player.gmlmy_accel === "number") {
+        player.gmlmy_accel *= bulletMultiplier;
+        player.__cheatBulletBoosted = true;
+      }
     }
+  }
+
+  function stopBulletSpeed() {
+    if (bulletTimer !== null) {
+      clearInterval(bulletTimer);
+      bulletTimer = null;
+    }
+    try {
+      var players = typeof GetWithArray === "function" ? (GetWithArray(107) || []) : [];
+      for (var id in players) {
+        if (!Object.prototype.hasOwnProperty.call(players, id)) continue;
+        var player = players[id];
+        if (player && player.__cheatBulletBoosted) {
+          if (typeof player.gmlmy_accel === "number") {
+            player.gmlmy_accel /= bulletMultiplier;
+          }
+          player.__cheatBulletBoosted = false;
+        }
+      }
+    } catch (error) {}
   }
 
   function setBulletMode(enabled) {
     bulletMode = enabled;
     if (bulletMode) {
-      runnerHookInstalled = installRunnerHook();
-      if (!runnerHookInstalled && bulletTimer === null) {
-        bulletTimer = setInterval(function () {
-          if (bulletMode && installRunnerHook()) {
-            clearInterval(bulletTimer);
-            bulletTimer = null;
-            setStatus("Runner ON: the ball carrier now gets 10× movement.");
-          }
-        }, 250);
+      updateBulletSpeed();
+      if (bulletTimer === null) {
+        bulletTimer = setInterval(updateBulletSpeed, 16);
       }
     } else {
-      if (bulletTimer !== null) {
-        clearInterval(bulletTimer);
-        bulletTimer = null;
-      }
+      stopBulletSpeed();
     }
 
     var button = panel.querySelector("#bullet-speed");
@@ -290,9 +264,7 @@
       bulletIndicator.textContent = "✓ RUNNER 10×";
     }
     setStatus(bulletMode
-      ? (runnerHookInstalled
-          ? "RUNNER ON: only your ball carrier gets 10× movement."
-          : "Runner enabled; waiting for the game's player movement event.")
+      ? "RUNNER ON: only the player carrying the ball gets 10× acceleration."
       : "RUNNER OFF: all players move normally.");
   }
 
