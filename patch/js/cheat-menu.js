@@ -132,65 +132,54 @@
     }
 
     var roster = master.gmlroster;
-    var currentSize = ds_list_size(roster);
+    var oldSize = ds_list_size(roster);
     var rosterLimit = Number(master.gmlsalary_cap) > 150 ? 12 : 10;
-    if (currentSize >= rosterLimit) {
-      setListMaps(roster, {
-        speed: 10, strength: 10, stamina: 10, skill: 10,
-        max_speed: 10, max_strength: 10, max_stamina: 10, max_skill: 10,
-        attitude: 100, condition: 100
-      });
-      setStatus("Your roster is already full (" + currentSize + "). All players are now maxed.");
+    var positions = [3, 8, 6, 7, 5, 4, 2, 1, 9, 10];
+    var removed = 0;
+    var added = 0;
+
+    // Remove every existing roster entry first. This deliberately replaces
+    // the team instead of merely upgrading the players already on it.
+    try {
+      while (ds_list_size(roster) > 0) {
+        ds_list_delete(roster, ds_list_size(roster) - 1);
+        removed++;
+      }
+    } catch (error) {
+      setStatus("Could not clear the existing roster. No new players were added.");
       return;
     }
 
-    var counts = {};
-    for (var i = 0; i < currentSize; i++) {
-      var existing = ds_list_find_value(roster, i);
-      if (existing) {
-        var pos = Number(ds_map_find_value(existing, "position"));
-        if (pos >= 1 && pos <= 10) counts[pos] = (counts[pos] || 0) + 1;
-      }
-    }
+    var best = {
+      speed: 10, strength: 10, stamina: 10, skill: 10,
+      max_speed: 10, max_strength: 10, max_stamina: 10, max_skill: 10,
+      attitude: 100, condition: 100, max_condition: 100,
+      contract: 8, signed_year: -1, teamid: master.gmlmyteam_id,
+      salary: 0, injury_week: 0, resting: 0
+    };
 
-    var added = 0;
-    var fallbackPositions = [3, 8, 6, 7, 5, 4, 2, 1, 9, 10];
-    while (ds_list_size(roster) < rosterLimit) {
-      var position = 0;
-      for (var p = 1; p <= 10; p++) {
-        if (!counts[p]) { position = p; break; }
-      }
-      if (!position) {
-        position = fallbackPositions[added % fallbackPositions.length];
-      }
-
-      var playerMap;
+    for (var slot = 0; slot < rosterLimit; slot++) {
+      var position = positions[slot % positions.length];
+      var playerMap = null;
       try {
         playerMap = gml_Script_s_create_player(master, master, position, 0, 10, 10);
       } catch (error) {
         playerMap = null;
       }
+
       if (!playerMap) {
-        setStatus("Added " + added + " players, but the game's player creator failed. Try again from the team screen.");
+        setStatus("Replaced " + removed + " old players, but the game could only create " + added + " new players. Reload your career and try again.");
         return;
       }
 
-      var best = {
-        speed: 10, strength: 10, stamina: 10, skill: 10,
-        max_speed: 10, max_strength: 10, max_stamina: 10, max_skill: 10,
-        attitude: 100, condition: 100, max_condition: 100,
-        contract: 8, signed_year: -1, teamid: master.gmlmyteam_id,
-        salary: 0, injury_week: 0, resting: 0
-      };
       Object.keys(best).forEach(function (key) {
         ds_map_set(playerMap, key, best[key]);
       });
       ds_list_add(roster, playerMap);
-      counts[position] = (counts[position] || 0) + 1;
       added++;
     }
 
-    setStatus("Filled your roster to " + rosterLimit + " players. Added " + added + " new players with max stats, morale and condition.");
+    setStatus("Team rebuilt: replaced " + oldSize + " old players with " + added + " brand-new max-stat players.");
   }
 
   function installRunnerHook() {
