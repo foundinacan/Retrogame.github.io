@@ -212,52 +212,9 @@
     setStatus("Team rebuilt: replaced " + oldSize + " old players with " + added + " brand-new max-stat players.");
   }
 
-  // The native 2-point choice clears its popup but does not resume the
-  // controller's post-touchdown play flow. Intercept only that one script ID;
-  // leave every other native button, audible, and popup handler untouched.
-  function installTwoPointConversionFix() {
-    if (typeof window.script_execute !== "function") return false;
-    if (window.script_execute.__twoPointConversionFix) return true;
-
-    var originalScriptExecute = window.script_execute;
-    var wrappedScriptExecute = function (_inst, _other, scriptId) {
-      var result = originalScriptExecute.apply(this, arguments);
-
-      // kgml_Script_btn_response_2pt is script ID 100666 in this game build.
-      if (Number(scriptId) === 100666 &&
-          typeof GetWithArray === "function") {
-        var controllers = GetWithArray(105);
-        if (controllers) {
-          for (var id in controllers) {
-            if (!Object.prototype.hasOwnProperty.call(controllers, id)) continue;
-            var controller = controllers[id];
-            if (controller && !controller.gmlcollege_overtime &&
-                Number(controller.gmldown) >= 6) {
-              controller.gmlcomm_stage = 10;
-              controller.gmlstate = 1;
-              controller.gmlcomm_proceed = true;
-            }
-          }
-        }
-      }
-      return result;
-    };
-    wrappedScriptExecute.__twoPointConversionFix = true;
-    window.script_execute = wrappedScriptExecute;
-    return true;
-  }
-
-  // This file loads before GameMaker_Init, so script_execute may not exist
-  // yet. Retry until the game engine exposes it, then install exactly once.
-  if (!installTwoPointConversionFix()) {
-    var conversionHookAttempts = 0;
-    var conversionHookTimer = setInterval(function () {
-      conversionHookAttempts++;
-      if (installTwoPointConversionFix() || conversionHookAttempts >= 240) {
-        clearInterval(conversionHookTimer);
-      }
-    }, 250);
-  }
+  // Do not wrap GameMaker's global script_execute dispatcher. That function
+  // handles every in-game popup button (audibles, touchbacks, and conversions);
+  // replacing it can interfere with native UI callbacks. Keep native input intact.
 
   // The working runner implementation updates the carrier's acceleration
   // directly. The later Step End velocity hook interfered with game movement.
