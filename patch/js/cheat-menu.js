@@ -198,8 +198,9 @@
       }
       if (!playerDefinition || !playerDefinition.Event) return false;
 
-      // GameMaker Step End event: event type 7, subtype 3.
-      var stepEndIndex = 0x703;
+      // GameMaker Step End event: event type 3, subtype 2.
+      // 0x703 is the player's Animation End event, so never hook that.
+      var stepEndIndex = 0x302;
       var original = playerDefinition.Event[stepEndIndex];
       if (typeof original !== "function") return false;
 
@@ -350,13 +351,19 @@
   }
 
   document.addEventListener("keydown", function (event) {
-    if (event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
+    var target = event.target;
+    var isTyping = target && (
+      target.isContentEditable ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
+    );
+    if (!isTyping && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
         event.key && event.key.toLowerCase() === "c") {
+      // Only cancel the cheat-menu shortcut itself. Never stop propagation:
+      // the game's own keyboard/UI handlers must continue receiving input.
       event.preventDefault();
-      event.stopImmediatePropagation();
       toggleMenu();
     }
-  }, true);
+  }, false);
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", createMenu, { once: true });
