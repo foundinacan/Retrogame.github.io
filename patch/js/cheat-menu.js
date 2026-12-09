@@ -185,8 +185,41 @@
   // The working runner implementation updates the carrier's acceleration
   // directly. The later Step End velocity hook interfered with game movement.
   function updateBulletSpeed() {
-    if (!bulletMode || typeof GetWithArray !== "function" ||
-        typeof global === "undefined" || global.gmlmaster_ball === undefined) return;
+    if (!bulletMode || typeof GetWithArray !== "function") return;
+
+    // Always undo the previous frame's temporary boost first. This also
+    // guarantees that no boosted acceleration is left behind when the game
+    // returns to a popup, menu, or pre-match screen.
+    var players = GetWithArray(107);
+    if (!players) return;
+
+    for (var id in players) {
+      if (!Object.prototype.hasOwnProperty.call(players, id)) continue;
+      var player = players[id];
+      if (player && player.__cheatBulletBoosted) {
+        if (typeof player.gmlmy_accel === "number") {
+          player.gmlmy_accel /= bulletMultiplier;
+        }
+        player.__cheatBulletBoosted = false;
+      }
+    }
+
+    // Retro Bowl's controller state 2 is the active match. Do not touch
+    // player acceleration in menus, audibles, popups, or between plays.
+    var controllers = GetWithArray(105);
+    var matchActive = false;
+    if (controllers) {
+      for (var controllerId in controllers) {
+        if (!Object.prototype.hasOwnProperty.call(controllers, controllerId)) continue;
+        var controller = controllers[controllerId];
+        if (controller && controller.gmlstate === 2) {
+          matchActive = true;
+          break;
+        }
+      }
+    }
+    if (!matchActive || typeof global === "undefined" ||
+        global.gmlmaster_ball === undefined) return;
 
     var balls = GetWithArray(global.gmlmaster_ball);
     var ball = null;
@@ -198,30 +231,20 @@
         }
       }
     }
+    if (!ball || ball.gmlis_dead) return;
 
-    var holder = ball && !ball.gmlis_dead ? ball.gmlholder : -1;
-    var players = GetWithArray(107);
-    if (!players) return;
+    var holder = ball.gmlholder;
+    if (!(ball.gmlstate === 5 || ball.gmlstate === 6 ||
+          ball.gmlstate === 9 || ball.gmlstate === 10 ||
+          ball.gmlstate === 19)) return;
 
-    for (var id in players) {
-      if (!Object.prototype.hasOwnProperty.call(players, id)) continue;
-      var player = players[id];
-      if (!player) continue;
-
-      if (player.__cheatBulletBoosted) {
-        if (typeof player.gmlmy_accel === "number") {
-          player.gmlmy_accel /= bulletMultiplier;
-        }
-        player.__cheatBulletBoosted = false;
-      }
-
-      if (player.id === holder && ball &&
-          (ball.gmlstate === 5 || ball.gmlstate === 6 ||
-           ball.gmlstate === 9 || ball.gmlstate === 10 ||
-           ball.gmlstate === 19) &&
-          typeof player.gmlmy_accel === "number") {
-        player.gmlmy_accel *= bulletMultiplier;
-        player.__cheatBulletBoosted = true;
+    for (var playerId in players) {
+      if (!Object.prototype.hasOwnProperty.call(players, playerId)) continue;
+      var carrier = players[playerId];
+      if (carrier && Number(carrier.id) === Number(holder) &&
+          typeof carrier.gmlmy_accel === "number") {
+        carrier.gmlmy_accel *= bulletMultiplier;
+        carrier.__cheatBulletBoosted = true;
       }
     }
   }
