@@ -5,26 +5,19 @@
   var status;
 
   function getMaster() {
-    if (typeof yyInst === "function") {
-      try {
-        var master = yyInst(null, null, 98);
-        if (master) return master;
-      } catch (error) {}
-      try {
-        var fallbackMaster = yyInst(undefined, undefined, 98);
-        if (fallbackMaster) return fallbackMaster;
-      } catch (error) {}
-    }
-    if (typeof GetWithArray === "function") {
-      try {
-        var masters = GetWithArray(98);
-        if (masters) {
-          for (var id in masters) {
-            if (Object.prototype.hasOwnProperty.call(masters, id)) return masters[id];
+    try {
+      if (typeof GetWithArray === "function") {
+        var all = GetWithArray(98);
+        if (all) {
+          for (var id in all) {
+            if (Object.prototype.hasOwnProperty.call(all, id) && all[id]) return all[id];
           }
         }
-      } catch (error) {}
-    }
+      }
+    } catch (error) {}
+    try {
+      if (typeof yyInst === "function") return yyInst(null, null, 98) || yyInst(undefined, undefined, 98);
+    } catch (error) {}
     return null;
   }
 
@@ -32,26 +25,20 @@
     if (status) status.textContent = message;
   }
 
-  function setMapValue(mapId, key, value) {
-    if (mapId === undefined || mapId === null || typeof ds_map_set !== "function") return false;
-    try {
-      ds_map_set(mapId, key, value);
-      return true;
-    } catch (error) {
-      return false;
-    }
-  }
-
-  function updateRoster(master, key, value) {
-    if (!master || master.gmlroster === undefined || typeof ds_list_size !== "function" ||
-        typeof ds_list_find_value !== "function") return 0;
+  function setListMaps(list, key, value) {
+    if (list === undefined || list === null ||
+        typeof ds_list_size !== "function" ||
+        typeof ds_list_find_value !== "function" ||
+        typeof ds_map_set !== "function") return 0;
 
     var changed = 0;
     try {
-      var count = ds_list_size(master.gmlroster);
-      for (var i = 0; i < count; i++) {
-        var playerMap = ds_list_find_value(master.gmlroster, i);
-        if (playerMap !== undefined && playerMap !== null && setMapValue(playerMap, key, value)) changed++;
+      for (var i = 0, length = ds_list_size(list); i < length; i++) {
+        var map = ds_list_find_value(list, i);
+        if (map !== undefined && map !== null) {
+          ds_map_set(map, key, value);
+          changed++;
+        }
       }
     } catch (error) {}
     return changed;
@@ -63,17 +50,42 @@
       setStatus("Enter a positive amount.");
       return;
     }
+
     var master = getMaster();
     if (!master) {
-      setStatus("Game state is not available yet. Try again after starting a career.");
+      setStatus("Game state is not available. Open or load a career first.");
       return;
     }
     if (typeof master[property] !== "number") {
-      setStatus(label + " is not available in the current game mode.");
+      setStatus(label + " are not available in this game mode.");
       return;
     }
-    master[property] += amount;
-    setStatus("Added " + amount.toLocaleString() + " " + label + ".");
+
+    master[property] += Math.floor(amount);
+    setStatus("Added " + Math.floor(amount).toLocaleString() + " " + label + ".");
+  }
+
+  function addRecruitmentCredits() {
+    var amount = Number(panel.querySelector("#recruitment-credit-amount").value);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setStatus("Enter a positive amount.");
+      return;
+    }
+
+    var master = getMaster();
+    if (!master || typeof master.gmlrecruitment_credits !== "number") {
+      setStatus("Recruitment credits are not available. Load a career first.");
+      return;
+    }
+
+    amount = Math.floor(amount);
+    // Recruitment credits cannot exceed the combined base and bonus cap.
+    master.gmlrecruitment_credits_cap = Math.max(
+      Number(master.gmlrecruitment_credits_cap) || 25,
+      (Number(master.gmlrecruitment_credits) || 0) + amount
+    );
+    master.gmlrecruitment_credits = (Number(master.gmlrecruitment_credits) || 0) + amount;
+    setStatus("Added " + amount.toLocaleString() + " recruitment credits.");
   }
 
   function createMenu() {
@@ -93,7 +105,7 @@
       '<button id="max-morale" type="button">Max team morale</button>' +
       '<button id="max-facilities" type="button">Max facilities</button>' +
       '<button id="perfect-condition" type="button">Perfect roster condition</button>' +
-      '<button id="super-speed" type="button">Boost roster speed</button>' +
+      '<button id="super-speed" type="button">Max roster speed</button>' +
       '</div>' +
       '<p id="cheat-status" aria-live="polite">Choose an option.</p>' +
       '<button id="close-cheat-menu" type="button">Close</button>';
@@ -114,44 +126,45 @@
     panel.querySelector("#add-coach-credits").addEventListener("click", function () {
       addCredits("#coach-credit-amount", "gmlcoach_credit", "coach credits");
     });
-    panel.querySelector("#add-recruitment-credits").addEventListener("click", function () {
-      addCredits("#recruitment-credit-amount", "gmlrecruitment_credits", "recruitment credits");
-    });
+    panel.querySelector("#add-recruitment-credits").addEventListener("click", addRecruitmentCredits);
 
     panel.querySelector("#max-morale").addEventListener("click", function () {
       var master = getMaster();
-      if (!master) return setStatus("Game state is not available yet. Start a career, then try again.");
-      var changed = false;
-      if (master.gmlmyteam !== undefined) changed = setMapValue(master.gmlmyteam, "morale", 100) || changed;
-      if (typeof master.gmlmorale === "number") {
-        master.gmlmorale = 100;
-        changed = true;
-      }
-      if (changed) setStatus("Team morale set to 100. If it does not refresh immediately, return to the hub.");
-      else setStatus("Could not find the team's morale value in this save.");
+      if (!master) return setStatus("Load a career first, then try again.");
+      var count = setListMaps(master.gmlroster, "attitude", 100);
+      count += setListMaps(master.gmlstafflist, "attitude", 100);
+      setStatus(count ? "Set morale to 100 for " + count + " players and staff." : "No player or staff records were found.");
     });
 
     panel.querySelector("#max-facilities").addEventListener("click", function () {
       var master = getMaster();
-      if (!master) return setStatus("Game state is not available yet. Start a career, then try again.");
+      if (!master) return setStatus("Load a career first, then try again.");
+      var keys = ["gmlfacility_training", "gmlfacility_rehab", "gmlfacility_stadium"];
       var changed = 0;
-      ["gmlfacility_training", "gmlfacility_rehab", "gmlfacility_stadium"].forEach(function (key) {
+      keys.forEach(function (key) {
         if (typeof master[key] === "number") {
           master[key] = 10;
           changed++;
         }
       });
-      setStatus(changed ? "Upgraded " + changed + " facilities where supported." : "Could not find facility values in this save.");
+      if (changed && typeof master.gmlweek === "number") {
+        master.gmlfacility_upgraded_training = master.gmlweek;
+        master.gmlfacility_upgraded_rehab = master.gmlweek;
+        master.gmlfacility_upgraded_stadium = master.gmlweek;
+      }
+      setStatus(changed ? "Maxed " + changed + " facilities (level 10)." : "Facility values were not found. Load a career first.");
     });
 
     panel.querySelector("#perfect-condition").addEventListener("click", function () {
-      var count = updateRoster(getMaster(), "condition", 100);
-      setStatus(count ? "Set condition to 100 for " + count + " roster players." : "Could not update roster condition in this game version.");
+      var master = getMaster();
+      var count = master ? setListMaps(master.gmlroster, "condition", 100) : 0;
+      setStatus(count ? "Set condition to 100 for " + count + " roster players." : "No roster was found. Load a career first.");
     });
 
     panel.querySelector("#super-speed").addEventListener("click", function () {
-      var count = updateRoster(getMaster(), "speed", 10);
-      setStatus(count ? "Boosted speed for " + count + " roster players. Start or replay a match to see the change." : "Could not update roster speed in this game version.");
+      var master = getMaster();
+      var count = master ? setListMaps(master.gmlroster, "speed", 10) : 0;
+      setStatus(count ? "Set speed to 10 for " + count + " roster players." : "No roster was found. Load a career first.");
     });
 
     panel.querySelector("#close-cheat-menu").addEventListener("click", toggleMenu);
