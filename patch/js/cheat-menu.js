@@ -6,9 +6,9 @@
   var bulletIndicator;
   var bulletMode = false;
   var bulletTimer = null;
-  var bulletResumeTimer = null;
-  var runnerHookInstalled = false;
   var bulletMultiplier = 10;
+  var infiniteCondition = false;
+  var conditionTimer = null;
 
   function getMasters() {
     try {
@@ -189,22 +189,6 @@
     } catch (error) {
       setStatus("Could not finish the match automatically. Your score was changed; finish the game normally.");
     }
-  }
-
-  // Call the game's native conversion handlers from the cheat menu.
-  function chooseConversion(twoPoints) {
-    var master = getMaster();
-    var controllers = typeof GetWithArray === "function" ? GetWithArray(105) : null;
-    if (!master || !controllers) { setStatus("Load a career and reach the conversion choice first."); return; }
-    var active = false;
-    for (var id in controllers) {
-      if (Object.prototype.hasOwnProperty.call(controllers, id) && controllers[id] && controllers[id].gmlstate === 2) active = true;
-    }
-    if (!active) { setStatus("The 1-point / 2-point choice is only available after a touchdown."); return; }
-    var action = twoPoints ? window.gml_Script_btn_match_goforit : window.gml_Script_btn_match_gofor1pt;
-    if (typeof action !== "function") { setStatus("The game's conversion handler is not available."); return; }
-    try { action(master, master); setStatus(twoPoints ? "Selected the 2-point attempt." : "Selected the 1-point kick."); }
-    catch (error) { setStatus("Could not select the conversion. Use the game's normal button."); }
   }
 
   function clearInjuriesAndFatigue() {
@@ -401,30 +385,8 @@
     } catch (error) {}
   }
 
-  // Pause the acceleration loop briefly whenever the player presses the game.
-  // This gives GameMaker's native controls an uncontended input/update window.
-  function pauseBulletForInput() {
-    if (!bulletMode) return;
-    if (bulletResumeTimer !== null) clearTimeout(bulletResumeTimer);
-    stopBulletSpeed();
-    bulletResumeTimer = setTimeout(function () {
-      bulletResumeTimer = null;
-      if (!bulletMode || bulletTimer !== null) return;
-      updateBulletSpeed();
-      bulletTimer = setInterval(updateBulletSpeed, 16);
-    }, 1800);
-  }
-
-  document.addEventListener("pointerdown", pauseBulletForInput, true);
-  document.addEventListener("touchstart", pauseBulletForInput, true);
-  document.addEventListener("keydown", pauseBulletForInput, true);
-
   function setBulletMode(enabled) {
     bulletMode = enabled;
-    if (!enabled && bulletResumeTimer !== null) {
-      clearTimeout(bulletResumeTimer);
-      bulletResumeTimer = null;
-    }
     if (bulletMode) {
       updateBulletSpeed();
       if (bulletTimer === null) {
@@ -445,6 +407,28 @@
       : "RUNNER OFF: all players move normally.");
   }
 
+  function toggleInfiniteCondition() {
+    infiniteCondition = !infiniteCondition;
+    if (conditionTimer !== null) {
+      clearInterval(conditionTimer);
+      conditionTimer = null;
+    }
+    if (infiniteCondition) {
+      var keepHealthy = function () {
+        var master = getMaster();
+        if (master && master.gmlroster) setListMaps(master.gmlroster, { condition: 100 });
+      };
+      keepHealthy();
+      conditionTimer = setInterval(keepHealthy, 500);
+    }
+    var button = panel.querySelector("#infinite-condition");
+    if (button) {
+      button.querySelector("b").textContent = infiniteCondition ? "INFINITE CONDITION · ON" : "INFINITE CONDITION";
+      button.querySelector("small").textContent = infiniteCondition ? "Roster condition is being kept at 100%" : "Keep your roster at 100% condition automatically";
+    }
+    setStatus(infiniteCondition ? "Infinite condition enabled." : "Infinite condition disabled.");
+  }
+
   function createMenu() {
     panel = document.createElement("section");
     panel.id = "cheat-menu";
@@ -453,7 +437,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.0</span></div>' +
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.1</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
       '<div class="cm-section"><div class="cm-section-title"><span>01</span> TEAM & ROSTER</div><div class="cheat-grid">' +
@@ -467,10 +451,11 @@
       '</div></div>' +
       '<div class="cm-section"><div class="cm-section-title"><span>02</span> CAREER & MATCH</div><div class="cheat-grid">' +
       '<button class="cm-action cm-feature" id="auto-win" type="button"><span class="cm-icon">🏆</span><span><b>AUTO WIN</b><small>Finish the active match as a win</small></span><em>›</em></button>' +
-      '<button class="cm-action" id="choose-one-point" type="button"><span class="cm-icon">1</span><span><b>Choose 1 point</b><small>Use the normal kick handler</small></span></button>' +
-      '<button class="cm-action" id="choose-two-points" type="button"><span class="cm-icon">2</span><span><b>Choose 2 points</b><small>Use the normal try handler</small></span></button>' +
       '</div></div>' +
-      '<div class="cm-section"><div class="cm-section-title"><span>03</span> COACH CREDITS</div><div class="cm-credit-row"><label for="coach-credit-amount">Add custom amount</label><input id="coach-credit-amount" type="number" min="1" step="1" value="1000"></div><div class="cm-credit-actions"><button id="add-coach-credits" type="button">＋ Add credits</button><button id="max-coach-credits" type="button">MAX 999,999</button></div></div>' +
+      '<div class="cm-section"><div class="cm-section-title"><span>03</span> PLAYER BOOSTS</div><div class="cheat-grid">' +
+      '<button class="cm-action cm-feature" id="infinite-condition" type="button"><span class="cm-icon">∞</span><span><b>INFINITE CONDITION</b><small>Keep your roster at 100% condition automatically</small></span><em>›</em></button>' +
+      '</div></div>' +
+      '<div class="cm-section"><div class="cm-section-title"><span>04</span> COACH CREDITS</div><div class="cm-credit-row"><label for="coach-credit-amount">Add custom amount</label><input id="coach-credit-amount" type="number" min="1" step="1" value="1000"></div><div class="cm-credit-actions"><button id="add-coach-credits" type="button">＋ Add credits</button><button id="max-coach-credits" type="button">MAX 999,999</button></div></div>' +
       '<div class="cm-footer"><span>✓ Changes apply to your active career</span><span>SHIFT + C</span></div>' +
       '<p id="cheat-status" aria-live="polite">Choose a feature to get started.</p>';
 
@@ -509,8 +494,7 @@
     panel.querySelector("#full-team-recovery").addEventListener("click", fullTeamRecovery);
     panel.querySelector("#max-player-stats").addEventListener("click", fillTeamWithMaxedPlayers);
     panel.querySelector("#auto-win").addEventListener("click", autoWin);
-    panel.querySelector("#choose-one-point").addEventListener("click", function () { chooseConversion(false); });
-    panel.querySelector("#choose-two-points").addEventListener("click", function () { chooseConversion(true); });
+    panel.querySelector("#infinite-condition").addEventListener("click", toggleInfiniteCondition);
     panel.querySelector("#bullet-speed").addEventListener("click", function () {
       setBulletMode(!bulletMode);
       panel.querySelector("#bullet-speed").textContent = bulletMode ? "ON · 10×" : "OFF · 10×";
