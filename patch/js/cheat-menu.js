@@ -3,9 +3,9 @@
 
   var panel;
   var status;
-  var turboEnabled = false;
-  var normalGameSpeed = 60;
-  var turboGameSpeed = 300;
+  var bulletMode = false;
+  var playerStep2Original = null;
+  var bulletMultiplier = 10;
 
   function getMasters() {
     try {
@@ -78,15 +78,13 @@
       setStatus("Load a career first.");
       return;
     }
-
     var changed = 0;
-    // Use the game's own routine for player morale, then include staff.
+    var firstMaster = masters[Object.keys(masters)[0]];
     try {
       if (typeof gml_Script_s_set_team_morale === "function") {
-        gml_Script_s_set_team_morale(masters[Object.keys(masters)[0]], masters[Object.keys(masters)[0]], 100, 100);
+        gml_Script_s_set_team_morale(firstMaster, firstMaster, 100, 100);
       }
     } catch (error) {}
-
     masters.forEach(function (master) {
       changed += setListMaps(master.gmlroster, { attitude: 100 });
       changed += setListMaps(master.gmlstafflist, { attitude: 100 });
@@ -131,22 +129,54 @@
     setStatus(count ? "Maxed speed, strength, stamina, catching and kicking for " + count + " players." : "No roster found. Load a career first.");
   }
 
-  function setTurbo(enabled) {
-    if (typeof game_set_speed !== "function") {
-      setStatus("This game build does not expose the speed control.");
+  function installBulletSpeed() {
+    if (playerStep2Original) return true;
+    if (typeof gml_Object_obj_player_Step_2 !== "function") return false;
+
+    playerStep2Original = gml_Object_obj_player_Step_2;
+    gml_Object_obj_player_Step_2 = function (_inst, _other) {
+      var isCarrier = false;
+      var ball;
+      try {
+        if (bulletMode && typeof global !== "undefined" &&
+            global.gmlmaster_ball !== undefined &&
+            typeof yyInst === "function") {
+          ball = yyInst(_inst, _other, global.gmlmaster_ball);
+          isCarrier = !!ball && ball.gmlholder === _inst.id &&
+            !ball.gmlis_dead && (ball.gmlstate === 5 || ball.gmlstate === 6 ||
+              ball.gmlstate === 9 || ball.gmlstate === 10 || ball.gmlstate === 19);
+        }
+      } catch (error) {
+        isCarrier = false;
+      }
+
+      // The game stores the runner's momentum in hspeed/vspeed. Temporarily
+      // unscale it before the normal step, then scale it once for this frame.
+      // This avoids multiplying the already-boosted velocity repeatedly.
+      if (isCarrier) {
+        _inst.hspeed /= bulletMultiplier;
+        _inst.vspeed /= bulletMultiplier;
+      }
+      playerStep2Original.apply(this, arguments);
+      if (isCarrier) {
+        _inst.hspeed *= bulletMultiplier;
+        _inst.vspeed *= bulletMultiplier;
+      }
+    };
+    return true;
+  }
+
+  function setBulletMode(enabled) {
+    if (enabled && !installBulletSpeed()) {
+      setStatus("The player movement hook is not ready. Start a live match and try again.");
       return;
     }
-    try {
-      game_set_speed(enabled ? turboGameSpeed : normalGameSpeed, gamespeed_fps);
-      turboEnabled = enabled;
-      var button = panel.querySelector("#super-speed");
-      button.textContent = turboEnabled ? "Turn off 5x turbo" : "2-second field turbo (5x)";
-      setStatus(turboEnabled
-        ? "Turbo enabled: gameplay runs at 5x speed. Players should cross the field much faster."
-        : "Turbo disabled. Game speed returned to normal.");
-    } catch (error) {
-      setStatus("Could not change game speed in this game build.");
-    }
+    bulletMode = enabled;
+    var button = panel.querySelector("#bullet-speed");
+    button.textContent = bulletMode ? "Turn off bullet runner (10x)" : "Bullet runner (10x)";
+    setStatus(bulletMode
+      ? "Bullet mode ON: only the player carrying the ball gets 10x movement speed."
+      : "Bullet mode OFF: all players move at normal speed.");
   }
 
   function createMenu() {
@@ -165,7 +195,7 @@
       '<button id="max-facilities" type="button">Max facilities</button>' +
       '<button id="perfect-condition" type="button">Restore all condition</button>' +
       '<button id="max-player-stats" type="button">Max all player stats</button>' +
-      '<button id="super-speed" type="button">2-second field turbo (5x)</button>' +
+      '<button id="bullet-speed" type="button">Bullet runner (10x)</button>' +
       '<button id="close-cheat-menu" type="button">Close</button>' +
       '</div>' +
       '<p id="cheat-status" aria-live="polite">Choose an option.</p>';
@@ -188,8 +218,8 @@
     panel.querySelector("#max-facilities").addEventListener("click", maxFacilities);
     panel.querySelector("#perfect-condition").addEventListener("click", perfectCondition);
     panel.querySelector("#max-player-stats").addEventListener("click", maxPlayerStats);
-    panel.querySelector("#super-speed").addEventListener("click", function () {
-      setTurbo(!turboEnabled);
+    panel.querySelector("#bullet-speed").addEventListener("click", function () {
+      setBulletMode(!bulletMode);
     });
     panel.querySelector("#close-cheat-menu").addEventListener("click", toggleMenu);
   }
