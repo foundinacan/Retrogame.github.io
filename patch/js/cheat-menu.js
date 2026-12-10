@@ -558,24 +558,54 @@
     var p = found.carrier;
     if (!found.controller || !p) { flightCarrier = null; return; }
     flightCarrier = p;
+
+    // Keep the ball carrier in a stable airborne state while flight is active.
+    // The game uses gmlz/gmlzvel for vertical height and gravity.
+    if (typeof p.gmlz === "number") p.gmlz = Math.max(p.gmlz, 55);
+    if (typeof p.gmlzvel === "number") p.gmlzvel = 0;
+    p.__retroFlightProtected = true;
+    if (p.gmltackling !== undefined) p.gmltackling = -4;
+    if (p.gmlanim === 3 || p.gmlanim === 4 || p.gmlanim === 5 || p.gmlanim === 8 || p.gmlanim === 10) {
+      p.gmlanim = 0;
+    }
+
     var dx = (flyDirection.forward ? 1 : 0) - (flyDirection.backward ? 1 : 0);
     var dy = (flyDirection.down ? 1 : 0) - (flyDirection.up ? 1 : 0);
     if (!dx && !dy) return;
     var magnitude = Math.sqrt(dx * dx + dy * dy) || 1;
     dx = dx / magnitude * flySpeed;
     dy = dy / magnitude * flySpeed;
-    // GameMaker HTML5 instances expose built-in position as x/y in this build.
-    // Keep the aliases in sync only when they exist, without double-moving.
     var xKey = typeof p.x === "number" ? "x" : (typeof p.gmlx === "number" ? "gmlx" : null);
     var yKey = typeof p.y === "number" ? "y" : (typeof p.gmly === "number" ? "gmly" : null);
     if (xKey) p[xKey] += dx;
     if (yKey) p[yKey] += dy;
+    if (typeof p.hspeed === "number") p.hspeed = 0;
+    if (typeof p.vspeed === "number") p.vspeed = 0;
     if (typeof p.gmlmy_x === "number") p.gmlmy_x = 0;
     if (typeof p.gmlmy_y === "number") p.gmlmy_y = 0;
   }
 
+  // Bypass the game's native tackle check while the ball carrier is flying.
+  // Restore the original routine's normal behavior as soon as flight is off.
+  var originalFlightTackleCheck = null;
+  function installFlightTackleProtection() {
+    if (originalFlightTackleCheck || typeof window.gml_Script_s_check_tackling !== "function") return;
+    originalFlightTackleCheck = window.gml_Script_s_check_tackling;
+    window.gml_Script_s_check_tackling = function (_inst, _other) {
+      if (flyMode) {
+        var active = getCarrierAndController();
+        if (active.carrier && active.controller) {
+          active.carrier.__retroFlightProtected = true;
+          return;
+        }
+      }
+      return originalFlightTackleCheck.apply(this, arguments);
+    };
+  }
+
   function setFlyMode(enabled) {
     flyMode = enabled;
+    if (flyMode) installFlightTackleProtection();
     if (flyTimer !== null) { clearInterval(flyTimer); flyTimer = null; }
     if (flyMode) { flyDirection.forward = flyDirection.backward = flyDirection.up = flyDirection.down = false; flyTimer = setInterval(applyFlight, 16); } else { flyDirection.forward = flyDirection.backward = flyDirection.up = flyDirection.down = false; flightCarrier = null; }
     if (secretPanel) {
