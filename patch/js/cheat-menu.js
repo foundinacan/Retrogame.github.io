@@ -11,7 +11,17 @@
   var conditionTimer = null;
   var unlimitedCredits = false;
   var creditsTimer = null;
-  var settingsKey = "retroBowlCheatSettingsV29";
+  var settingsKey = "retroBowlCheatSettingsV30";
+  var secretPanel = null;
+  var flyMode = false;
+  var flySpeed = 5;
+  var flyDirection = { forward: false, backward: false, up: false, down: false };
+  var flyTimer = null;
+  var nukeActive = false;
+  var nukeTimer = null;
+  var nukePlayers = [];
+  var nukeCanvasFilter = "";
+  var nukeLastScore = "";
   var savedSettings = {};
 
   function loadSettings() {
@@ -526,6 +536,145 @@
     setStatus(unlimitedCredits ? "Unlimited coach credits enabled." : "Unlimited coach credits disabled.");
   }
 
+
+  function getCarrierAndController() {
+    var controllers = typeof GetWithArray === "function" ? GetWithArray(105) : null;
+    var controller = null;
+    if (controllers) for (var cid in controllers) {
+      if (Object.prototype.hasOwnProperty.call(controllers, cid) && controllers[cid] && controllers[cid].gmlstate === 2) { controller = controllers[cid]; break; }
+    }
+    var players = typeof GetWithArray === "function" ? GetWithArray(107) : null;
+    var balls = typeof GetWithArray === "function" && typeof global !== "undefined" && global.gmlmaster_ball !== undefined ? GetWithArray(global.gmlmaster_ball) : null;
+    var ball = null;
+    if (balls) for (var bid in balls) if (Object.prototype.hasOwnProperty.call(balls, bid) && balls[bid]) { ball = balls[bid]; break; }
+    var carrier = null;
+    if (players && ball && ball.gmlholder !== undefined) for (var pid in players) {
+      if (Object.prototype.hasOwnProperty.call(players, pid) && players[pid] && Number(players[pid].id) === Number(ball.gmlholder)) { carrier = players[pid]; break; }
+    }
+    return { controller: controller, players: players || [], carrier: carrier };
+  }
+
+  function applyFlight() {
+    if (!flyMode) return;
+    var found = getCarrierAndController();
+    var p = found.carrier;
+    if (!found.controller || !p) return;
+    var dx = (flyDirection.forward ? 1 : 0) - (flyDirection.backward ? 1 : 0);
+    var dy = (flyDirection.down ? 1 : 0) - (flyDirection.up ? 1 : 0);
+    if (!dx && !dy) return;
+    var magnitude = Math.sqrt(dx * dx + dy * dy) || 1;
+    dx /= magnitude; dy /= magnitude;
+    // Direct position movement deliberately bypasses the 10x acceleration cheat.
+    if (typeof p.gmlx === "number") p.gmlx += dx * flySpeed;
+    if (typeof p.gmly === "number") p.gmly += dy * flySpeed;
+    if (typeof p.gmlmy_x === "number") p.gmlmy_x += dx * flySpeed;
+    if (typeof p.gmlmy_y === "number") p.gmlmy_y += dy * flySpeed;
+  }
+
+  function setFlyMode(enabled) {
+    flyMode = enabled;
+    if (flyTimer !== null) { clearInterval(flyTimer); flyTimer = null; }
+    if (flyMode) flyTimer = setInterval(applyFlight, 16);
+    if (secretPanel) {
+      var b = secretPanel.querySelector("#secret-fly-toggle");
+      if (b) b.textContent = flyMode ? "FLIGHT: ON" : "FLIGHT: OFF";
+      var s = secretPanel.querySelector("#secret-fly-status");
+      if (s) s.textContent = flyMode ? "Hold a direction to fly. This uses direct movement, not 10×." : "Flight is off.";
+    }
+  }
+
+  function clearNuke() {
+    if (!nukeActive) return;
+    nukePlayers.forEach(function (entry) {
+      if (!entry.player) return;
+      Object.keys(entry.values).forEach(function (key) {
+        if (entry.values[key] !== undefined) entry.player[key] = entry.values[key];
+      });
+      if (entry.player.__nukeTint !== undefined) {
+        if (entry.player.gmlimage_blend !== undefined) entry.player.gmlimage_blend = entry.player.__nukeTint;
+        delete entry.player.__nukeTint;
+      }
+    });
+    nukePlayers = [];
+    var canvas = document.getElementById("canvas");
+    if (canvas) canvas.style.filter = nukeCanvasFilter;
+    nukeActive = false;
+    if (nukeTimer !== null) { clearInterval(nukeTimer); nukeTimer = null; }
+    if (secretPanel) secretPanel.querySelector("#secret-nuke-status").textContent = "Wasteland cleared after touchdown.";
+  }
+
+  function checkNukeTouchdown() {
+    if (!nukeActive) return;
+    var found = getCarrierAndController();
+    var ctrl = found.controller;
+    if (!ctrl) return;
+    var score = "";
+    try { score = JSON.stringify(ctrl.gmlteam_score || []) + ":" + String(ctrl.gmlstate); } catch (error) {}
+    if (nukeLastScore && score !== nukeLastScore) clearNuke();
+    nukeLastScore = score;
+  }
+
+  function triggerNuke() {
+    if (nukeActive) { clearNuke(); return; }
+    var found = getCarrierAndController();
+    if (!found.controller || !found.carrier) {
+      secretPanel.querySelector("#secret-nuke-status").textContent = "Start a live play first.";
+      return;
+    }
+    var canvas = document.getElementById("canvas");
+    nukeCanvasFilter = canvas ? canvas.style.filter : "";
+    if (canvas) canvas.style.filter = "grayscale(1) sepia(.85) contrast(1.35) brightness(.72)";
+    nukePlayers = [];
+    var carrier = found.carrier;
+    var players = found.players;
+    for (var id in players) {
+      if (!Object.prototype.hasOwnProperty.call(players, id)) continue;
+      var player = players[id];
+      if (!player || player === carrier || Number(player.id) === Number(carrier.id)) continue;
+      var values = {};
+      ["gmlmy_accel","gmlmy_speed","gmlhspeed","gmlvspeed","gmlspeed"].forEach(function (key) {
+        if (typeof player[key] === "number") { values[key] = player[key]; player[key] = 0; }
+      });
+      // Tint is best-effort; the game build may not expose a per-player blend field.
+      if (typeof player.gmlimage_blend === "number") {
+        values.gmlimage_blend = player.gmlimage_blend;
+        player.gmlimage_blend = 0x777777;
+      }
+      nukePlayers.push({ player: player, values: values });
+    }
+    nukeActive = true;
+    nukeLastScore = "";
+    secretPanel.querySelector("#secret-nuke-status").textContent = "NUKE ACTIVE: other players frozen; touchdown clears the effect.";
+    nukeTimer = setInterval(checkNukeTouchdown, 100);
+  }
+
+  function createSecretPanel() {
+    secretPanel = document.createElement("aside");
+    secretPanel.id = "retro-secret-flight";
+    secretPanel.innerHTML =
+      '<div class="rs-head"><b>☢ SECRET FLIGHT LAB</b><button id="secret-close" type="button" title="Hide secret menu">×</button></div>' +
+      '<button id="secret-fly-toggle" type="button">FLIGHT: OFF</button>' +
+      '<div class="rs-label">FLIGHT SPEED <b id="secret-speed-value">5</b></div><input id="secret-speed" type="range" min="1" max="24" value="5">' +
+      '<div class="rs-grid"><button data-fly="forward">FORWARD ▲</button><button data-fly="backward">BACKWARD ▼</button><button data-fly="up">UP ◀</button><button data-fly="down">DOWN ▶</button></div>' +
+      '<p id="secret-fly-status">Flight is off.</p><hr><button id="secret-nuke" class="rs-nuke" type="button">☢ DROP NUKE</button><p id="secret-nuke-status">A touchdown clears the wasteland.</p>' +
+      '<small>Press F to show/hide this panel. Reload to reset.</small>';
+    document.body.appendChild(secretPanel);
+    secretPanel.querySelector("#secret-fly-toggle").addEventListener("click", function () { setFlyMode(!flyMode); });
+    secretPanel.querySelector("#secret-speed").addEventListener("input", function (e) {
+      flySpeed = Number(e.target.value) || 5;
+      secretPanel.querySelector("#secret-speed-value").textContent = String(flySpeed);
+    });
+    secretPanel.querySelectorAll("[data-fly]").forEach(function (button) {
+      var dir = button.getAttribute("data-fly");
+      function start(e) { e.preventDefault(); flyDirection[dir] = true; }
+      function stop(e) { e.preventDefault(); flyDirection[dir] = false; }
+      button.addEventListener("pointerdown", start);
+      ["pointerup","pointercancel","pointerleave","lostpointercapture"].forEach(function (type) { button.addEventListener(type, stop); });
+    });
+    secretPanel.querySelector("#secret-nuke").addEventListener("click", triggerNuke);
+    secretPanel.querySelector("#secret-close").addEventListener("click", function () { secretPanel.hidden = true; });
+  }
+
   function createMenu() {
     panel = document.createElement("section");
     panel.id = "cheat-menu";
@@ -534,7 +683,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.9</span></div>' +
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V3.0</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
       '<div class="cm-section"><button class="cm-section-title cm-dropdown-toggle" type="button" aria-expanded="false" aria-controls="cm-team-options"><span>01</span> TEAM & ROSTER <em>＋</em></button><div class="cheat-grid cm-dropdown-content" id="cm-team-options" hidden>' +
@@ -592,6 +741,10 @@
       "#bullet-runner-indicator{border:3px solid #fff;border-radius:2px;background:#174bd0;color:#f2e900;font-family:monospace;box-shadow:4px 4px 0 #102b79}#cheat-menu button:focus-visible,#cheat-menu input:focus-visible{outline:3px dashed #f2e900;outline-offset:3px}";
 
 
+
+    style.textContent +=
+      "#retro-secret-flight{position:fixed;z-index:2147483646;right:14px;top:50%;transform:translateY(-50%);width:min(270px,calc(100vw - 24px));padding:14px;background:#174bd0;color:#fff;border:3px solid #fff;box-shadow:5px 5px 0 #102b79;font:12px monospace}#retro-secret-flight[hidden]{display:none}#retro-secret-flight .rs-head{display:flex;justify-content:space-between;align-items:center;color:#f2e900;margin-bottom:12px}#retro-secret-flight button{border:2px solid #fff;background:#2867f2;color:#fff;padding:10px;font:900 11px monospace;cursor:pointer;box-shadow:2px 2px 0 #102b79}#retro-secret-flight .rs-head button{padding:3px 9px;font-size:18px}#retro-secret-flight #secret-fly-toggle{width:100%;background:#f2e900;color:#142d79}#retro-secret-flight .rs-label{display:flex;justify-content:space-between;margin:14px 0 5px}#retro-secret-flight input{width:100%;accent-color:#f2e900}#retro-secret-flight .rs-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}#retro-secret-flight p{color:#e0e9ff;font-size:10px;line-height:1.4}#retro-secret-flight hr{border:0;border-top:2px solid #f2e900;margin:13px 0}#retro-secret-flight .rs-nuke{width:100%;background:#9b1c1c;border-color:#fff;color:#fff}#retro-secret-flight small{display:block;color:#d9e4ff;margin-top:12px;line-height:1.4}@media(max-width:600px){#retro-secret-flight{right:8px;top:auto;bottom:8px;transform:none;width:min(250px,calc(100vw - 16px))}}";
+
     menuLauncher = document.createElement("button");
     menuLauncher.id = "cheat-menu-launcher";
     menuLauncher.type = "button";
@@ -608,6 +761,7 @@
     document.body.appendChild(bulletIndicator);
     document.head.appendChild(style);
     document.body.appendChild(panel);
+    createSecretPanel();
     status = panel.querySelector("#cheat-status");
 
     panel.querySelectorAll(".cm-dropdown-toggle").forEach(function (toggle) {
@@ -694,6 +848,11 @@
       target.isContentEditable ||
       /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
     );
+    if (!isTyping && !event.ctrlKey && !event.altKey && !event.metaKey && event.key && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      if (secretPanel) secretPanel.hidden = !secretPanel.hidden;
+      return;
+    }
     if (!isTyping && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
         event.key && event.key.toLowerCase() === "c") {
       // Only cancel the cheat-menu shortcut itself. Never stop propagation:
