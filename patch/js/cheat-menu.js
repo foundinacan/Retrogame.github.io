@@ -18,11 +18,6 @@
   var flyDirection = { forward: false, backward: false, up: false, down: false };
   var flightCarrier = null;
   var flyTimer = null;
-  var nukeActive = false;
-  var nukeTimer = null;
-  var nukePlayers = [];
-  var nukeCanvasFilter = "";
-  var nukeLastScore = "";
   var savedSettings = {};
 
   function loadSettings() {
@@ -591,71 +586,6 @@
     }
   }
 
-  function clearNuke() {
-    if (!nukeActive) return;
-    nukePlayers.forEach(function (entry) {
-      if (!entry.player) return;
-      Object.keys(entry.values).forEach(function (key) {
-        if (entry.values[key] !== undefined) entry.player[key] = entry.values[key];
-      });
-      if (entry.player.__nukeTint !== undefined) {
-        if (entry.player.gmlimage_blend !== undefined) entry.player.gmlimage_blend = entry.player.__nukeTint;
-        delete entry.player.__nukeTint;
-      }
-    });
-    nukePlayers = [];
-    var canvas = document.getElementById("canvas");
-    if (canvas) canvas.style.filter = nukeCanvasFilter;
-    nukeActive = false;
-    if (nukeTimer !== null) { clearInterval(nukeTimer); nukeTimer = null; }
-    if (secretPanel) secretPanel.querySelector("#secret-nuke-status").textContent = "Wasteland cleared after touchdown.";
-  }
-
-  function checkNukeTouchdown() {
-    if (!nukeActive) return;
-    var found = getCarrierAndController();
-    var ctrl = found.controller;
-    if (!ctrl) return;
-    var score = "";
-    try { score = JSON.stringify(ctrl.gmlteam_score || []) + ":" + String(ctrl.gmlstate); } catch (error) {}
-    if (nukeLastScore && score !== nukeLastScore) clearNuke();
-    nukeLastScore = score;
-  }
-
-  function triggerNuke() {
-    if (nukeActive) { clearNuke(); return; }
-    var found = getCarrierAndController();
-    if (!found.controller || !found.carrier) {
-      secretPanel.querySelector("#secret-nuke-status").textContent = "Start a live play first.";
-      return;
-    }
-    var canvas = document.getElementById("canvas");
-    nukeCanvasFilter = canvas ? canvas.style.filter : "";
-    if (canvas) canvas.style.filter = "grayscale(1) sepia(.85) contrast(1.35) brightness(.72)";
-    nukePlayers = [];
-    var carrier = found.carrier;
-    var players = found.players;
-    for (var id in players) {
-      if (!Object.prototype.hasOwnProperty.call(players, id)) continue;
-      var player = players[id];
-      if (!player || player === carrier || Number(player.id) === Number(carrier.id)) continue;
-      var values = {};
-      ["gmlmy_accel","gmlmy_speed","gmlhspeed","gmlvspeed","gmlspeed"].forEach(function (key) {
-        if (typeof player[key] === "number") { values[key] = player[key]; player[key] = 0; }
-      });
-      // Tint is best-effort; the game build may not expose a per-player blend field.
-      if (typeof player.gmlimage_blend === "number") {
-        values.gmlimage_blend = player.gmlimage_blend;
-        player.gmlimage_blend = 0x777777;
-      }
-      nukePlayers.push({ player: player, values: values });
-    }
-    nukeActive = true;
-    nukeLastScore = "";
-    secretPanel.querySelector("#secret-nuke-status").textContent = "NUKE ACTIVE: opponents frozen and tinted gray; touchdown clears the effect.";
-    nukeTimer = setInterval(checkNukeTouchdown, 100);
-  }
-
   function createSecretPanel() {
     secretPanel = document.createElement("aside");
     secretPanel.id = "retro-secret-flight";
@@ -665,7 +595,7 @@
       '<button id="secret-fly-toggle" type="button">FLIGHT: OFF</button>' +
       '<div class="rs-label">FLIGHT SPEED <b id="secret-speed-value">5</b></div><input id="secret-speed" type="range" min="1" max="24" value="5">' +
       '<p class="rs-keys">Use ARROW KEYS to fly</p>' +
-      '<p id="secret-fly-status">Flight is off.</p><hr><button id="secret-nuke" class="rs-nuke" type="button">☢ DROP NUKE</button><p id="secret-nuke-status">Frozen opponents with gray tint; touchdown resets the field.</p>' +
+      '<p id="secret-fly-status">Flight is off.</p>' +
       '<small>Open the main cheat menu, then press F. Arrow keys fly.</small>';
     document.body.appendChild(secretPanel);
     secretPanel.querySelector("#secret-fly-toggle").addEventListener("click", function () { setFlyMode(!flyMode); });
@@ -673,8 +603,7 @@
       flySpeed = Number(e.target.value) || 5;
       secretPanel.querySelector("#secret-speed-value").textContent = String(flySpeed);
     });
-    secretPanel.querySelector("#secret-nuke").addEventListener("click", triggerNuke);
-    secretPanel.querySelector("#secret-close").addEventListener("click", function () { secretPanel.hidden = true; });
+    secretPanel.querySelector("#secret-close").addEventListener("click", function () { setFlyMode(false); secretPanel.hidden = true; });
   }
 
   function createMenu() {
@@ -685,7 +614,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V3.0</span></div>' +
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V3.2</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
       '<div class="cm-section"><button class="cm-section-title cm-dropdown-toggle" type="button" aria-expanded="false" aria-controls="cm-team-options"><span>01</span> TEAM & ROSTER <em>＋</em></button><div class="cheat-grid cm-dropdown-content" id="cm-team-options" hidden>' +
@@ -745,7 +674,7 @@
 
 
     style.textContent +=
-      "#retro-secret-flight{position:fixed;z-index:2147483646;right:14px;top:50%;transform:translateY(-50%);width:min(270px,calc(100vw - 24px));padding:14px;background:#174bd0;color:#fff;border:3px solid #fff;box-shadow:5px 5px 0 #102b79;font:12px monospace}#retro-secret-flight[hidden]{display:none}#retro-secret-flight .rs-head{display:flex;justify-content:space-between;align-items:center;color:#f2e900;margin-bottom:12px}#retro-secret-flight button{border:2px solid #fff;background:#2867f2;color:#fff;padding:10px;font:900 11px monospace;cursor:pointer;box-shadow:2px 2px 0 #102b79}#retro-secret-flight .rs-head button{padding:3px 9px;font-size:18px}#retro-secret-flight #secret-fly-toggle{width:100%;background:#f2e900;color:#142d79}#retro-secret-flight .rs-label{display:flex;justify-content:space-between;margin:14px 0 5px}#retro-secret-flight input{width:100%;accent-color:#f2e900}#retro-secret-flight .rs-keys{padding:10px;border:2px dashed #f2e900;text-align:center;font-weight:900;letter-spacing:1px}#retro-secret-flight p{color:#e0e9ff;font-size:10px;line-height:1.4}#retro-secret-flight hr{border:0;border-top:2px solid #f2e900;margin:13px 0}#retro-secret-flight .rs-nuke{width:100%;background:#9b1c1c;border-color:#fff;color:#fff}#retro-secret-flight small{display:block;color:#d9e4ff;margin-top:12px;line-height:1.4}@media(max-width:600px){#retro-secret-flight{right:8px;top:auto;bottom:8px;transform:none;width:min(250px,calc(100vw - 16px))}}";
+      "#retro-secret-flight{position:fixed;z-index:2147483646;right:14px;top:50%;transform:translateY(-50%);width:min(270px,calc(100vw - 24px));padding:14px;background:#174bd0;color:#fff;border:3px solid #fff;box-shadow:5px 5px 0 #102b79;font:12px monospace}#retro-secret-flight[hidden]{display:none}#retro-secret-flight .rs-head{display:flex;justify-content:space-between;align-items:center;color:#f2e900;margin-bottom:12px}#retro-secret-flight button{border:2px solid #fff;background:#2867f2;color:#fff;padding:10px;font:900 11px monospace;cursor:pointer;box-shadow:2px 2px 0 #102b79}#retro-secret-flight .rs-head button{padding:3px 9px;font-size:18px}#retro-secret-flight #secret-fly-toggle{width:100%;background:#f2e900;color:#142d79}#retro-secret-flight .rs-label{display:flex;justify-content:space-between;margin:14px 0 5px}#retro-secret-flight input{width:100%;accent-color:#f2e900}#retro-secret-flight .rs-keys{padding:10px;border:2px dashed #f2e900;text-align:center;font-weight:900;letter-spacing:1px}#retro-secret-flight p{color:#e0e9ff;font-size:10px;line-height:1.4}#retro-secret-flight hr{border:0;border-top:2px solid #f2e900;margin:13px 0}#retro-secret-flight small{display:block;color:#d9e4ff;margin-top:12px;line-height:1.4}@media(max-width:600px){#retro-secret-flight{right:8px;top:auto;bottom:8px;transform:none;width:min(250px,calc(100vw - 16px))}}";
 
     menuLauncher = document.createElement("button");
     menuLauncher.id = "cheat-menu-launcher";
@@ -830,7 +759,7 @@
   function toggleMenu() {
     if (!panel) return;
     panel.hidden = !panel.hidden;
-    if (secretPanel && panel.hidden) secretPanel.hidden = true;
+    if (secretPanel && panel.hidden) { setFlyMode(false); secretPanel.hidden = true; }
     if (!panel.hidden) setStatus("Choose an option. Changes apply to the active career.");
   }
 
@@ -853,7 +782,7 @@
     );
     if (!isTyping && !event.ctrlKey && !event.altKey && !event.metaKey && event.key && event.key.toLowerCase() === "f" && panel && !panel.hidden) {
       event.preventDefault();
-      if (secretPanel) secretPanel.hidden = !secretPanel.hidden;
+      if (secretPanel) { var hideSecret = !secretPanel.hidden; if (hideSecret) setFlyMode(false); secretPanel.hidden = hideSecret; }
       return;
     }
     if (!isTyping && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
@@ -887,6 +816,7 @@
     if (event.key === "Escape" && panel && !panel.hidden) {
       event.preventDefault();
       panel.hidden = true;
+      if (secretPanel) { setFlyMode(false); secretPanel.hidden = true; }
     }
   }, false);
 
