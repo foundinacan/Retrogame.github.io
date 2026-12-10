@@ -18,6 +18,9 @@
   var flyDirection = { forward: false, backward: false, up: false, down: false };
   var flightCarrier = null;
   var flyTimer = null;
+  var flightWingsSprite = -1;
+  var originalPlayerDraw = null;
+  var flightDrawPatchTimer = null;
   var savedSettings = {};
 
   function loadSettings() {
@@ -552,6 +555,32 @@
     return { controller: controller, players: players || [], carrier: carrier };
   }
 
+  // Load the uploaded pixel-art wings and draw them behind the active carrier.
+  function installFlightWings() {
+    if (flightWingsSprite < 0 && typeof sprite_add === "function") {
+      try { flightWingsSprite = sprite_add("patch/assets/flight-wings.svg", 1, false, false, 64, 39); } catch (error) {}
+    }
+    if (!originalPlayerDraw && typeof window.gml_Object_obj_player_Draw_0 === "function" &&
+        typeof draw_sprite_ext === "function") {
+      originalPlayerDraw = window.gml_Object_obj_player_Draw_0;
+      window.gml_Object_obj_player_Draw_0 = function (_inst, _other) {
+        if (flyMode && flightWingsSprite >= 0 && _inst) {
+          var active = getCarrierAndController();
+          if (active.carrier === _inst && typeof _inst.x === "number" && typeof _inst.y === "number") {
+            var height = typeof _inst.gmlz === "number" ? _inst.gmlz : 0;
+            // The 128x78 transparent sprite is scaled to sit just behind the player's shoulders.
+            draw_sprite_ext(flightWingsSprite, 0, _inst.x, _inst.y - height - 18, 0.55, 0.55, 0, 16777215, 1);
+          }
+        }
+        return originalPlayerDraw.apply(this, arguments);
+      };
+    }
+    if (originalPlayerDraw && flightDrawPatchTimer !== null) {
+      clearInterval(flightDrawPatchTimer);
+      flightDrawPatchTimer = null;
+    }
+  }
+
   function applyFlight() {
     if (!flyMode) return;
     var found = getCarrierAndController();
@@ -605,7 +634,11 @@
 
   function setFlyMode(enabled) {
     flyMode = enabled;
-    if (flyMode) installFlightTackleProtection();
+    if (flyMode) {
+      installFlightTackleProtection();
+      installFlightWings();
+      if (flightDrawPatchTimer === null) flightDrawPatchTimer = setInterval(installFlightWings, 250);
+    }
     if (flyTimer !== null) { clearInterval(flyTimer); flyTimer = null; }
     if (flyMode) { flyDirection.forward = flyDirection.backward = flyDirection.up = flyDirection.down = false; flyTimer = setInterval(applyFlight, 16); } else { flyDirection.forward = flyDirection.backward = flyDirection.up = flyDirection.down = false; flightCarrier = null; }
     if (secretPanel) {
@@ -644,7 +677,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V3.2</span></div>' +
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V3.2.3</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
       '<div class="cm-section"><button class="cm-section-title cm-dropdown-toggle" type="button" aria-expanded="false" aria-controls="cm-team-options"><span>01</span> TEAM & ROSTER <em>＋</em></button><div class="cheat-grid cm-dropdown-content" id="cm-team-options" hidden>' +
