@@ -644,19 +644,20 @@
     }
     nukeActive = true;
     nukeLastScore = "";
-    secretPanel.querySelector("#secret-nuke-status").textContent = "NUKE ACTIVE: other players frozen; touchdown clears the effect.";
+    secretPanel.querySelector("#secret-nuke-status").textContent = "NUKE ACTIVE: other players frozen with a gray skeletal tint; touchdown clears the effect.";
     nukeTimer = setInterval(checkNukeTouchdown, 100);
   }
 
   function createSecretPanel() {
     secretPanel = document.createElement("aside");
     secretPanel.id = "retro-secret-flight";
+    secretPanel.hidden = true;
     secretPanel.innerHTML =
       '<div class="rs-head"><b>☢ SECRET FLIGHT LAB</b><button id="secret-close" type="button" title="Hide secret menu">×</button></div>' +
       '<button id="secret-fly-toggle" type="button">FLIGHT: OFF</button>' +
       '<div class="rs-label">FLIGHT SPEED <b id="secret-speed-value">5</b></div><input id="secret-speed" type="range" min="1" max="24" value="5">' +
       '<div class="rs-grid"><button data-fly="forward">FORWARD ▲</button><button data-fly="backward">BACKWARD ▼</button><button data-fly="up">UP ◀</button><button data-fly="down">DOWN ▶</button></div>' +
-      '<p id="secret-fly-status">Flight is off.</p><hr><button id="secret-nuke" class="rs-nuke" type="button">☢ DROP NUKE</button><p id="secret-nuke-status">A touchdown clears the wasteland.</p>' +
+      '<p id="secret-fly-status">Flight is off.</p><hr><button id="secret-nuke" class="rs-nuke" type="button">☢ DROP NUKE</button><p id="secret-nuke-status">Gray skeletal tint + frozen opponents; touchdown resets the wasteland.</p>' +
       '<small>Press F to show/hide this panel. Reload to reset.</small>';
     document.body.appendChild(secretPanel);
     secretPanel.querySelector("#secret-fly-toggle").addEventListener("click", function () { setFlyMode(!flyMode); });
