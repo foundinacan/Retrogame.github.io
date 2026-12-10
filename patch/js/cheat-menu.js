@@ -15,6 +15,9 @@
   var secretPanel = null;
   var flyMode = false;
   var flySpeed = 5;
+  var flyTurbo = false;
+  var flyHover = true;
+  var flyAltitude = 55;
   var flyDirection = { forward: false, backward: false, up: false, down: false };
   var flightCarrier = null;
   var flyTimer = null;
@@ -590,8 +593,8 @@
 
     // Keep the ball carrier in a stable airborne state while flight is active.
     // The game uses gmlz/gmlzvel for vertical height and gravity.
-    if (typeof p.gmlz === "number") p.gmlz = Math.max(p.gmlz, 55);
-    if (typeof p.gmlzvel === "number") p.gmlzvel = 0;
+    if (typeof p.gmlz === "number" && flyHover) p.gmlz = flyAltitude;
+    if (typeof p.gmlzvel === "number" && flyHover) p.gmlzvel = 0;
     p.__retroFlightProtected = true;
     if (p.gmltackling !== undefined) p.gmltackling = -4;
     if (p.gmlanim === 3 || p.gmlanim === 4 || p.gmlanim === 5 || p.gmlanim === 8 || p.gmlanim === 10) {
@@ -602,8 +605,9 @@
     var dy = (flyDirection.down ? 1 : 0) - (flyDirection.up ? 1 : 0);
     if (!dx && !dy) return;
     var magnitude = Math.sqrt(dx * dx + dy * dy) || 1;
-    dx = dx / magnitude * flySpeed;
-    dy = dy / magnitude * flySpeed;
+    var currentSpeed = flySpeed * (flyTurbo ? 2.5 : 1);
+    dx = dx / magnitude * currentSpeed;
+    dy = dy / magnitude * currentSpeed;
     var xKey = typeof p.x === "number" ? "x" : (typeof p.gmlx === "number" ? "gmlx" : null);
     var yKey = typeof p.y === "number" ? "y" : (typeof p.gmly === "number" ? "gmly" : null);
     if (xKey) p[xKey] += dx;
@@ -656,15 +660,43 @@
     secretPanel.innerHTML =
       '<div class="rs-head"><b>☢ SECRET FLIGHT LAB</b><button id="secret-close" type="button" title="Hide secret menu">×</button></div>' +
       '<button id="secret-fly-toggle" type="button">FLIGHT: OFF</button>' +
+      '<div class="rs-tools"><button id="secret-turbo" type="button">⚡ TURBO: OFF</button><button id="secret-dash" type="button">➤ SKY DASH</button></div>' +
+      '<div class="rs-tools"><button id="secret-hover" type="button">☁ HOVER: ON</button></div>' +
       '<div class="rs-label">FLIGHT SPEED <b id="secret-speed-value">5</b></div><input id="secret-speed" type="range" min="1" max="24" value="5">' +
-      '<p class="rs-keys">Use ARROW KEYS to fly</p>' +
+      '<div class="rs-label">ALTITUDE <b id="secret-altitude-value">55</b></div><input id="secret-altitude" type="range" min="20" max="160" value="55">' +
+      '<p class="rs-keys">ARROWS: steer · TURBO: 2.5× · DASH: burst forward</p>' +
       '<p id="secret-fly-status">Flight is off.</p>' +
       '<small>Open the main cheat menu, then press F. Arrow keys fly.</small>';
     document.body.appendChild(secretPanel);
     secretPanel.querySelector("#secret-fly-toggle").addEventListener("click", function () { setFlyMode(!flyMode); });
+    secretPanel.querySelector("#secret-turbo").addEventListener("click", function () {
+      flyTurbo = !flyTurbo;
+      secretPanel.querySelector("#secret-turbo").textContent = flyTurbo ? "⚡ TURBO: ON" : "⚡ TURBO: OFF";
+    });
+    secretPanel.querySelector("#secret-hover").addEventListener("click", function () {
+      flyHover = !flyHover;
+      secretPanel.querySelector("#secret-hover").textContent = flyHover ? "☁ HOVER: ON" : "☁ HOVER: OFF";
+    });
+    secretPanel.querySelector("#secret-dash").addEventListener("click", function () {
+      if (!flyMode) { secretPanel.querySelector("#secret-fly-status").textContent = "Turn Flight on first."; return; }
+      var active = getCarrierAndController();
+      var p = active.carrier;
+      if (!p || !active.controller) { secretPanel.querySelector("#secret-fly-status").textContent = "Get the ball first, then dash."; return; }
+      var xKey = typeof p.x === "number" ? "x" : (typeof p.gmlx === "number" ? "gmlx" : null);
+      if (xKey) {
+        p[xKey] += 220;
+        if (typeof p.gmlz === "number" && flyHover) p.gmlz = flyAltitude;
+        if (typeof p.gmlzvel === "number" && flyHover) p.gmlzvel = 0;
+        secretPanel.querySelector("#secret-fly-status").textContent = "SKY DASH! Burst forward.";
+      } else secretPanel.querySelector("#secret-fly-status").textContent = "Could not find player position.";
+    });
     secretPanel.querySelector("#secret-speed").addEventListener("input", function (e) {
       flySpeed = Number(e.target.value) || 5;
       secretPanel.querySelector("#secret-speed-value").textContent = String(flySpeed);
+    });
+    secretPanel.querySelector("#secret-altitude").addEventListener("input", function (e) {
+      flyAltitude = Number(e.target.value) || 55;
+      secretPanel.querySelector("#secret-altitude-value").textContent = String(flyAltitude);
     });
     secretPanel.querySelector("#secret-close").addEventListener("click", function () { setFlyMode(false); secretPanel.hidden = true; });
   }
@@ -677,7 +709,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V3.2.3</span></div>' +
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V3.3.0</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
       '<div class="cm-section"><button class="cm-section-title cm-dropdown-toggle" type="button" aria-expanded="false" aria-controls="cm-team-options"><span>01</span> TEAM & ROSTER <em>＋</em></button><div class="cheat-grid cm-dropdown-content" id="cm-team-options" hidden>' +
@@ -737,7 +769,7 @@
 
 
     style.textContent +=
-      "#retro-secret-flight{position:fixed;z-index:2147483646;right:14px;top:50%;transform:translateY(-50%);width:min(270px,calc(100vw - 24px));padding:14px;background:#174bd0;color:#fff;border:3px solid #fff;box-shadow:5px 5px 0 #102b79;font:12px monospace}#retro-secret-flight[hidden]{display:none}#retro-secret-flight .rs-head{display:flex;justify-content:space-between;align-items:center;color:#f2e900;margin-bottom:12px}#retro-secret-flight button{border:2px solid #fff;background:#2867f2;color:#fff;padding:10px;font:900 11px monospace;cursor:pointer;box-shadow:2px 2px 0 #102b79}#retro-secret-flight .rs-head button{padding:3px 9px;font-size:18px}#retro-secret-flight #secret-fly-toggle{width:100%;background:#f2e900;color:#142d79}#retro-secret-flight .rs-label{display:flex;justify-content:space-between;margin:14px 0 5px}#retro-secret-flight input{width:100%;accent-color:#f2e900}#retro-secret-flight .rs-keys{padding:10px;border:2px dashed #f2e900;text-align:center;font-weight:900;letter-spacing:1px}#retro-secret-flight p{color:#e0e9ff;font-size:10px;line-height:1.4}#retro-secret-flight hr{border:0;border-top:2px solid #f2e900;margin:13px 0}#retro-secret-flight small{display:block;color:#d9e4ff;margin-top:12px;line-height:1.4}@media(max-width:600px){#retro-secret-flight{right:8px;top:auto;bottom:8px;transform:none;width:min(250px,calc(100vw - 16px))}}";
+      "#retro-secret-flight .rs-tools{display:flex;gap:7px;margin:8px 0}#retro-secret-flight .rs-tools button{flex:1;font-size:10px;padding:8px 5px}#retro-secret-flight{position:fixed;z-index:2147483646;right:14px;top:50%;transform:translateY(-50%);width:min(270px,calc(100vw - 24px));padding:14px;background:#174bd0;color:#fff;border:3px solid #fff;box-shadow:5px 5px 0 #102b79;font:12px monospace}#retro-secret-flight[hidden]{display:none}#retro-secret-flight .rs-head{display:flex;justify-content:space-between;align-items:center;color:#f2e900;margin-bottom:12px}#retro-secret-flight button{border:2px solid #fff;background:#2867f2;color:#fff;padding:10px;font:900 11px monospace;cursor:pointer;box-shadow:2px 2px 0 #102b79}#retro-secret-flight .rs-head button{padding:3px 9px;font-size:18px}#retro-secret-flight #secret-fly-toggle{width:100%;background:#f2e900;color:#142d79}#retro-secret-flight .rs-label{display:flex;justify-content:space-between;margin:14px 0 5px}#retro-secret-flight input{width:100%;accent-color:#f2e900}#retro-secret-flight .rs-keys{padding:10px;border:2px dashed #f2e900;text-align:center;font-weight:900;letter-spacing:1px}#retro-secret-flight p{color:#e0e9ff;font-size:10px;line-height:1.4}#retro-secret-flight hr{border:0;border-top:2px solid #f2e900;margin:13px 0}#retro-secret-flight small{display:block;color:#d9e4ff;margin-top:12px;line-height:1.4}@media(max-width:600px){#retro-secret-flight{right:8px;top:auto;bottom:8px;transform:none;width:min(250px,calc(100vw - 16px))}}";
 
     menuLauncher = document.createElement("button");
     menuLauncher.id = "cheat-menu-launcher";
