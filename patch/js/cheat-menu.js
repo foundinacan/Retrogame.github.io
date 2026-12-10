@@ -16,6 +16,7 @@
   var flyMode = false;
   var flySpeed = 5;
   var flyDirection = { forward: false, backward: false, up: false, down: false };
+  var flightCarrier = null;
   var flyTimer = null;
   var nukeActive = false;
   var nukeTimer = null;
@@ -560,28 +561,33 @@
     if (!flyMode) return;
     var found = getCarrierAndController();
     var p = found.carrier;
-    if (!found.controller || !p) return;
+    if (!found.controller || !p) { flightCarrier = null; return; }
+    flightCarrier = p;
     var dx = (flyDirection.forward ? 1 : 0) - (flyDirection.backward ? 1 : 0);
     var dy = (flyDirection.down ? 1 : 0) - (flyDirection.up ? 1 : 0);
     if (!dx && !dy) return;
     var magnitude = Math.sqrt(dx * dx + dy * dy) || 1;
-    dx /= magnitude; dy /= magnitude;
-    // Direct position movement deliberately bypasses the 10x acceleration cheat.
-    if (typeof p.gmlx === "number") p.gmlx += dx * flySpeed;
-    if (typeof p.gmly === "number") p.gmly += dy * flySpeed;
-    if (typeof p.gmlmy_x === "number") p.gmlmy_x += dx * flySpeed;
-    if (typeof p.gmlmy_y === "number") p.gmlmy_y += dy * flySpeed;
+    dx = dx / magnitude * flySpeed;
+    dy = dy / magnitude * flySpeed;
+    // GameMaker HTML5 instances expose built-in position as x/y in this build.
+    // Keep the aliases in sync only when they exist, without double-moving.
+    var xKey = typeof p.x === "number" ? "x" : (typeof p.gmlx === "number" ? "gmlx" : null);
+    var yKey = typeof p.y === "number" ? "y" : (typeof p.gmly === "number" ? "gmly" : null);
+    if (xKey) p[xKey] += dx;
+    if (yKey) p[yKey] += dy;
+    if (typeof p.gmlmy_x === "number") p.gmlmy_x = 0;
+    if (typeof p.gmlmy_y === "number") p.gmlmy_y = 0;
   }
 
   function setFlyMode(enabled) {
     flyMode = enabled;
     if (flyTimer !== null) { clearInterval(flyTimer); flyTimer = null; }
-    if (flyMode) flyTimer = setInterval(applyFlight, 16);
+    if (flyMode) { flyDirection.forward = flyDirection.backward = flyDirection.up = flyDirection.down = false; flyTimer = setInterval(applyFlight, 16); } else { flyDirection.forward = flyDirection.backward = flyDirection.up = flyDirection.down = false; flightCarrier = null; }
     if (secretPanel) {
       var b = secretPanel.querySelector("#secret-fly-toggle");
       if (b) b.textContent = flyMode ? "FLIGHT: ON" : "FLIGHT: OFF";
       var s = secretPanel.querySelector("#secret-fly-status");
-      if (s) s.textContent = flyMode ? "Hold a direction to fly. This uses direct movement, not 10×." : "Flight is off.";
+      if (s) s.textContent = flyMode ? "Hold an arrow key to move; release to stop. Separate from 10×." : "Flight is off.";
     }
   }
 
@@ -646,7 +652,7 @@
     }
     nukeActive = true;
     nukeLastScore = "";
-    secretPanel.querySelector("#secret-nuke-status").textContent = "NUKE ACTIVE: other players frozen with a gray skeletal tint; touchdown clears the effect.";
+    secretPanel.querySelector("#secret-nuke-status").textContent = "NUKE ACTIVE: opponents frozen and tinted gray; touchdown clears the effect.";
     nukeTimer = setInterval(checkNukeTouchdown, 100);
   }
 
@@ -658,21 +664,14 @@
       '<div class="rs-head"><b>☢ SECRET FLIGHT LAB</b><button id="secret-close" type="button" title="Hide secret menu">×</button></div>' +
       '<button id="secret-fly-toggle" type="button">FLIGHT: OFF</button>' +
       '<div class="rs-label">FLIGHT SPEED <b id="secret-speed-value">5</b></div><input id="secret-speed" type="range" min="1" max="24" value="5">' +
-      '<div class="rs-grid"><button data-fly="forward">FORWARD ▲</button><button data-fly="backward">BACKWARD ▼</button><button data-fly="up">UP ◀</button><button data-fly="down">DOWN ▶</button></div>' +
-      '<p id="secret-fly-status">Flight is off.</p><hr><button id="secret-nuke" class="rs-nuke" type="button">☢ DROP NUKE</button><p id="secret-nuke-status">Gray skeletal tint + frozen opponents; touchdown resets the wasteland.</p>' +
-      '<small>Press F to show/hide this panel. Reload to reset.</small>';
+      '<p class="rs-keys">Use ARROW KEYS to fly</p>' +
+      '<p id="secret-fly-status">Flight is off.</p><hr><button id="secret-nuke" class="rs-nuke" type="button">☢ DROP NUKE</button><p id="secret-nuke-status">Frozen opponents with gray tint; touchdown resets the field.</p>' +
+      '<small>Open the main cheat menu, then press F. Arrow keys fly.</small>';
     document.body.appendChild(secretPanel);
     secretPanel.querySelector("#secret-fly-toggle").addEventListener("click", function () { setFlyMode(!flyMode); });
     secretPanel.querySelector("#secret-speed").addEventListener("input", function (e) {
       flySpeed = Number(e.target.value) || 5;
       secretPanel.querySelector("#secret-speed-value").textContent = String(flySpeed);
-    });
-    secretPanel.querySelectorAll("[data-fly]").forEach(function (button) {
-      var dir = button.getAttribute("data-fly");
-      function start(e) { e.preventDefault(); flyDirection[dir] = true; }
-      function stop(e) { e.preventDefault(); flyDirection[dir] = false; }
-      button.addEventListener("pointerdown", start);
-      ["pointerup","pointercancel","pointerleave","lostpointercapture"].forEach(function (type) { button.addEventListener(type, stop); });
     });
     secretPanel.querySelector("#secret-nuke").addEventListener("click", triggerNuke);
     secretPanel.querySelector("#secret-close").addEventListener("click", function () { secretPanel.hidden = true; });
@@ -746,7 +745,7 @@
 
 
     style.textContent +=
-      "#retro-secret-flight{position:fixed;z-index:2147483646;right:14px;top:50%;transform:translateY(-50%);width:min(270px,calc(100vw - 24px));padding:14px;background:#174bd0;color:#fff;border:3px solid #fff;box-shadow:5px 5px 0 #102b79;font:12px monospace}#retro-secret-flight[hidden]{display:none}#retro-secret-flight .rs-head{display:flex;justify-content:space-between;align-items:center;color:#f2e900;margin-bottom:12px}#retro-secret-flight button{border:2px solid #fff;background:#2867f2;color:#fff;padding:10px;font:900 11px monospace;cursor:pointer;box-shadow:2px 2px 0 #102b79}#retro-secret-flight .rs-head button{padding:3px 9px;font-size:18px}#retro-secret-flight #secret-fly-toggle{width:100%;background:#f2e900;color:#142d79}#retro-secret-flight .rs-label{display:flex;justify-content:space-between;margin:14px 0 5px}#retro-secret-flight input{width:100%;accent-color:#f2e900}#retro-secret-flight .rs-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}#retro-secret-flight p{color:#e0e9ff;font-size:10px;line-height:1.4}#retro-secret-flight hr{border:0;border-top:2px solid #f2e900;margin:13px 0}#retro-secret-flight .rs-nuke{width:100%;background:#9b1c1c;border-color:#fff;color:#fff}#retro-secret-flight small{display:block;color:#d9e4ff;margin-top:12px;line-height:1.4}@media(max-width:600px){#retro-secret-flight{right:8px;top:auto;bottom:8px;transform:none;width:min(250px,calc(100vw - 16px))}}";
+      "#retro-secret-flight{position:fixed;z-index:2147483646;right:14px;top:50%;transform:translateY(-50%);width:min(270px,calc(100vw - 24px));padding:14px;background:#174bd0;color:#fff;border:3px solid #fff;box-shadow:5px 5px 0 #102b79;font:12px monospace}#retro-secret-flight[hidden]{display:none}#retro-secret-flight .rs-head{display:flex;justify-content:space-between;align-items:center;color:#f2e900;margin-bottom:12px}#retro-secret-flight button{border:2px solid #fff;background:#2867f2;color:#fff;padding:10px;font:900 11px monospace;cursor:pointer;box-shadow:2px 2px 0 #102b79}#retro-secret-flight .rs-head button{padding:3px 9px;font-size:18px}#retro-secret-flight #secret-fly-toggle{width:100%;background:#f2e900;color:#142d79}#retro-secret-flight .rs-label{display:flex;justify-content:space-between;margin:14px 0 5px}#retro-secret-flight input{width:100%;accent-color:#f2e900}#retro-secret-flight .rs-keys{padding:10px;border:2px dashed #f2e900;text-align:center;font-weight:900;letter-spacing:1px}#retro-secret-flight p{color:#e0e9ff;font-size:10px;line-height:1.4}#retro-secret-flight hr{border:0;border-top:2px solid #f2e900;margin:13px 0}#retro-secret-flight .rs-nuke{width:100%;background:#9b1c1c;border-color:#fff;color:#fff}#retro-secret-flight small{display:block;color:#d9e4ff;margin-top:12px;line-height:1.4}@media(max-width:600px){#retro-secret-flight{right:8px;top:auto;bottom:8px;transform:none;width:min(250px,calc(100vw - 16px))}}";
 
     menuLauncher = document.createElement("button");
     menuLauncher.id = "cheat-menu-launcher";
@@ -831,6 +830,7 @@
   function toggleMenu() {
     if (!panel) return;
     panel.hidden = !panel.hidden;
+    if (secretPanel && panel.hidden) secretPanel.hidden = true;
     if (!panel.hidden) setStatus("Choose an option. Changes apply to the active career.");
   }
 
@@ -851,7 +851,7 @@
       target.isContentEditable ||
       /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
     );
-    if (!isTyping && !event.ctrlKey && !event.altKey && !event.metaKey && event.key && event.key.toLowerCase() === "f") {
+    if (!isTyping && !event.ctrlKey && !event.altKey && !event.metaKey && event.key && event.key.toLowerCase() === "f" && panel && !panel.hidden) {
       event.preventDefault();
       if (secretPanel) secretPanel.hidden = !secretPanel.hidden;
       return;
@@ -864,6 +864,22 @@
       toggleMenu();
     }
   }, false);
+
+
+  document.addEventListener("keydown", function (event) {
+    if (!flyMode || !secretPanel || secretPanel.hidden || !panel || panel.hidden) return;
+    var map = { ArrowRight: "forward", ArrowLeft: "backward", ArrowUp: "up", ArrowDown: "down" };
+    var direction = map[event.key];
+    if (direction) { event.preventDefault(); flyDirection[direction] = true; }
+  }, true);
+  document.addEventListener("keyup", function (event) {
+    var map = { ArrowRight: "forward", ArrowLeft: "backward", ArrowUp: "up", ArrowDown: "down" };
+    var direction = map[event.key];
+    if (direction) flyDirection[direction] = false;
+  }, true);
+  window.addEventListener("blur", function () {
+    flyDirection.forward = flyDirection.backward = flyDirection.up = flyDirection.down = false;
+  });
 
   // Escape closes only the cheat panel; it does not interfere with game input
   // while the panel is hidden.
