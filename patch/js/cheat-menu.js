@@ -759,7 +759,7 @@
   function toggleMenu() {
     if (!panel) return;
     panel.hidden = !panel.hidden;
-    if (secretPanel && panel.hidden) { setFlyMode(false); secretPanel.hidden = true; }
+    // Keep the secret flight panel independent; closing the main menu must not hide it.
     if (!panel.hidden) setStatus("Choose an option. Changes apply to the active career.");
   }
 
@@ -796,7 +796,7 @@
 
 
   document.addEventListener("keydown", function (event) {
-    if (!flyMode || !secretPanel || secretPanel.hidden || !panel || panel.hidden) return;
+    if (!flyMode || !secretPanel || secretPanel.hidden) return;
     var map = { ArrowRight: "forward", ArrowLeft: "backward", ArrowUp: "up", ArrowDown: "down" };
     var direction = map[event.key];
     if (direction) { event.preventDefault(); flyDirection[direction] = true; }
@@ -816,7 +816,6 @@
     if (event.key === "Escape" && panel && !panel.hidden) {
       event.preventDefault();
       panel.hidden = true;
-      if (secretPanel) { setFlyMode(false); secretPanel.hidden = true; }
     }
   }, false);
 
