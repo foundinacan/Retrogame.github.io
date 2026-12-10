@@ -9,6 +9,20 @@
   var bulletMultiplier = 10;
   var infiniteCondition = false;
   var conditionTimer = null;
+  var unlimitedCredits = false;
+  var creditsTimer = null;
+  var settingsKey = "retroBowlCheatSettingsV29";
+  var savedSettings = {};
+
+  function loadSettings() {
+    try { savedSettings = JSON.parse(localStorage.getItem(settingsKey) || "{}"); }
+    catch (error) { savedSettings = {}; }
+  }
+
+  function saveSetting(key, value) {
+    savedSettings[key] = value;
+    try { localStorage.setItem(settingsKey, JSON.stringify(savedSettings)); } catch (error) {}
+  }
   var menuLauncher;
 
   function getMasters() {
@@ -192,27 +206,6 @@
       : "This game version does not expose championship badge fields, so no player data was changed.");
   }
 
-  function hardRefresh() {
-    setStatus("Clearing this game's cached files…");
-    var cleanup = [];
-    try {
-      if (window.caches && caches.keys) {
-        cleanup.push(caches.keys().then(function (keys) {
-          return Promise.all(keys.map(function (key) { return caches.delete(key); }));
-        }));
-      }
-      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-        cleanup.push(navigator.serviceWorker.getRegistrations().then(function (registrations) {
-          return Promise.all(registrations.map(function (registration) { return registration.unregister(); }));
-        }));
-      }
-    } catch (error) {}
-    Promise.all(cleanup).catch(function () {}).then(function () {
-      var url = new URL(window.location.href);
-      url.searchParams.set("hardrefresh", String(Date.now()));
-      window.location.replace(url.toString());
-    });
-  }
 
   function maxCurrentRoster() {
     var master = getMaster();
@@ -466,6 +459,7 @@
 
   function setBulletMode(enabled) {
     bulletMode = enabled;
+    saveSetting("bulletMode", bulletMode);
     if (bulletMode) {
       updateBulletSpeed();
       if (bulletTimer === null) {
@@ -486,8 +480,9 @@
       : "RUNNER OFF: all players move normally.");
   }
 
-  function toggleInfiniteCondition() {
-    infiniteCondition = !infiniteCondition;
+  function toggleInfiniteCondition(forceValue) {
+    infiniteCondition = typeof forceValue === "boolean" ? forceValue : !infiniteCondition;
+    saveSetting("infiniteCondition", infiniteCondition);
     if (conditionTimer !== null) {
       clearInterval(conditionTimer);
       conditionTimer = null;
@@ -508,6 +503,29 @@
     setStatus(infiniteCondition ? "Infinite condition enabled." : "Infinite condition disabled.");
   }
 
+  function toggleUnlimitedCredits(forceValue) {
+    unlimitedCredits = typeof forceValue === "boolean" ? forceValue : !unlimitedCredits;
+    saveSetting("unlimitedCredits", unlimitedCredits);
+    if (creditsTimer !== null) {
+      clearInterval(creditsTimer);
+      creditsTimer = null;
+    }
+    var keepCredits = function () {
+      var master = getMaster();
+      if (master && typeof master.gmlcoach_credit === "number") master.gmlcoach_credit = 999999;
+    };
+    if (unlimitedCredits) {
+      keepCredits();
+      creditsTimer = setInterval(keepCredits, 1000);
+    }
+    var button = panel.querySelector("#unlimited-credits");
+    if (button) {
+      button.querySelector("b").textContent = unlimitedCredits ? "UNLIMITED COACH CREDITS · ON" : "UNLIMITED COACH CREDITS";
+      button.querySelector("small").textContent = unlimitedCredits ? "Credits are kept at 999,999" : "Automatically keep coach credits at 999,999";
+    }
+    setStatus(unlimitedCredits ? "Unlimited coach credits enabled." : "Unlimited coach credits disabled.");
+  }
+
   function createMenu() {
     panel = document.createElement("section");
     panel.id = "cheat-menu";
@@ -516,7 +534,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.8</span></div>' +
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.9</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
       '<div class="cm-section"><button class="cm-section-title cm-dropdown-toggle" type="button" aria-expanded="false" aria-controls="cm-team-options"><span>01</span> TEAM & ROSTER <em>＋</em></button><div class="cheat-grid cm-dropdown-content" id="cm-team-options" hidden>' +
@@ -532,8 +550,9 @@
       '<button class="cm-action" id="max-fans" type="button"><span class="cm-icon">★</span><span><b>MAX FANS</b><small>Max fan count and fan morale when available</small></span></button>' +
       '<button class="cm-action" id="max-coaches" type="button"><span class="cm-icon">♟</span><span><b>BEST COACHES</b><small>Upgrade coaching staff ratings</small></span></button>' +
       '<button class="cm-action" id="champion-badges" type="button"><span class="cm-icon">🏆</span><span><b>CHAMPION BADGES</b><small>Add championship flags when supported</small></span></button>' +
-      '<button class="cm-action" id="hard-refresh" type="button"><span class="cm-icon">↻</span><span><b>HARD REFRESH</b><small>Clear cached game files and reload</small></span></button>' +
+      '' +
       '<button class="cm-action cm-feature" id="auto-win" type="button"><span class="cm-icon">🏆</span><span><b>AUTO WIN</b><small>Finish the active match as a win</small></span><em>›</em></button>' +
+      '<button class="cm-action" id="unlimited-credits" type="button"><span class="cm-icon">∞</span><span><b>UNLIMITED COACH CREDITS</b><small>Automatically keep credits at 999,999</small></span></button>' +
       '</div></div>' +
       '<div class="cm-section"><button class="cm-section-title cm-dropdown-toggle" type="button" aria-expanded="false" aria-controls="cm-player-options"><span>03</span> PLAYER BOOSTS <em>＋</em></button><div class="cheat-grid cm-dropdown-content" id="cm-player-options" hidden>' +
       '<button class="cm-action cm-feature" id="infinite-condition" type="button"><span class="cm-icon">∞</span><span><b>INFINITE CONDITION</b><small>Keep your roster at 100% condition automatically</small></span><em>›</em></button>' +
@@ -605,7 +624,7 @@
     panel.querySelector("#max-fans").addEventListener("click", maxFans);
     panel.querySelector("#max-coaches").addEventListener("click", maxCoaches);
     panel.querySelector("#champion-badges").addEventListener("click", awardChampionshipBadges);
-    panel.querySelector("#hard-refresh").addEventListener("click", hardRefresh);
+    panel.querySelector("#unlimited-credits").addEventListener("click", function () { toggleUnlimitedCredits(); });
     var creditField = panel.querySelector("#coach-credit-amount");
     creditField.readOnly = false;
     creditField.disabled = false;
@@ -631,12 +650,25 @@
     panel.querySelector("#full-team-recovery").addEventListener("click", fullTeamRecovery);
     panel.querySelector("#max-player-stats").addEventListener("click", fillTeamWithMaxedPlayers);
     panel.querySelector("#auto-win").addEventListener("click", autoWin);
-    panel.querySelector("#infinite-condition").addEventListener("click", toggleInfiniteCondition);
+    panel.querySelector("#infinite-condition").addEventListener("click", function () { toggleInfiniteCondition(); });
     panel.querySelector("#bullet-speed").addEventListener("click", function () {
       setBulletMode(!bulletMode);
       panel.querySelector("#bullet-speed").textContent = bulletMode ? "ON · 10×" : "OFF · 10×";
     });
     panel.querySelector("#close-cheat-menu").addEventListener("click", toggleMenu);
+
+    // Restore saved toggles and open sections on every visit/reload.
+    panel.querySelectorAll(".cm-dropdown-toggle").forEach(function (toggle, index) {
+      var open = !!savedSettings["section" + index];
+      var content = panel.querySelector("#" + toggle.getAttribute("aria-controls"));
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      content.hidden = !open;
+      toggle.querySelector("em").textContent = open ? "−" : "＋";
+      toggle.addEventListener("click", function () { saveSetting("section" + index, toggle.getAttribute("aria-expanded") === "true"); });
+    });
+    setBulletMode(!!savedSettings.bulletMode);
+    if (savedSettings.infiniteCondition) toggleInfiniteCondition(true);
+    if (savedSettings.unlimitedCredits) toggleUnlimitedCredits(true);
   }
 
   function toggleMenu() {
@@ -679,6 +711,8 @@
       panel.hidden = true;
     }
   }, false);
+
+  loadSettings();
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", createMenu, { once: true });
