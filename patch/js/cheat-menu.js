@@ -516,7 +516,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.5</span></div>' +
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.6</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
       '<div class="cm-section"><div class="cm-section-title"><span>01</span> TEAM & ROSTER</div><div class="cheat-grid">' +
@@ -538,7 +538,7 @@
       '<div class="cm-section"><div class="cm-section-title"><span>03</span> PLAYER BOOSTS</div><div class="cheat-grid">' +
       '<button class="cm-action cm-feature" id="infinite-condition" type="button"><span class="cm-icon">∞</span><span><b>INFINITE CONDITION</b><small>Keep your roster at 100% condition automatically</small></span><em>›</em></button>' +
       '</div></div>' +
-      '<div class="cm-section"><div class="cm-section-title"><span>04</span> COACH CREDITS</div><div class="cm-credit-row"><label for="coach-credit-amount">Add any amount</label><input id="coach-credit-amount" type="number" inputmode="numeric" min="1" step="1" autocomplete="off" value="1000" aria-label="Coach credits amount"></div><div class="cm-credit-actions"><button id="add-coach-credits" type="button">＋ Add credits</button><button id="max-coach-credits" type="button">MAX 999,999</button></div></div>' +
+      '<div class="cm-section"><div class="cm-section-title"><span>04</span> COACH CREDITS</div><div class="cm-credit-row"><label for="coach-credit-amount">Add any amount</label><input id="coach-credit-amount" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" value="1000" aria-label="Coach credits amount"></div><div class="cm-credit-actions"><button id="add-coach-credits" type="button">＋ Add credits</button><button id="max-coach-credits" type="button">MAX 999,999</button></div></div>' +
       '<div class="cm-footer"><span>✓ Changes apply to your active career</span><span>SHIFT + C</span></div>' +
       '<p id="cheat-status" aria-live="polite">Choose a feature to get started.</p>';
 
@@ -568,7 +568,7 @@
       "#cheat-menu .cm-eyebrow{color:#f2e900;letter-spacing:2px;text-shadow:1px 1px #102b79}#cheat-menu h2{color:#fff;letter-spacing:-1px;text-shadow:2px 2px 0 #102b79}#cheat-menu h2 b{color:#f2e900}#cheat-menu .cm-header p{color:#e0e9ff;font-weight:700}#cheat-menu .cm-close{border:2px solid #fff;border-radius:2px;background:#174bd0;color:#fff;box-shadow:3px 3px 0 #102b79;font-family:monospace;font-weight:900}" +
       "#cheat-menu .cm-speedbar{border:3px solid #fff;border-radius:3px;background:#174bd0;box-shadow:4px 4px 0 #102b79}#cheat-menu .cm-speedbar strong{color:#f2e900;font-family:monospace;letter-spacing:1px}#cheat-menu .cm-speedbar small{color:#e0e9ff}#cheat-menu .cm-toggle{border:2px solid #fff;border-radius:2px;background:#f2e900;color:#142d79;box-shadow:3px 3px 0 #102b79;font-family:monospace;font-weight:900}" +
       "#cheat-menu .cm-section-title{color:#fff;border-bottom:2px solid #f2e900;padding-bottom:6px;font-family:monospace;letter-spacing:1px;text-shadow:1px 1px #102b79}#cheat-menu .cm-section-title span{color:#f2e900}#cheat-menu .cheat-grid{gap:9px}#cheat-menu .cm-action{border:2px solid #fff;border-radius:3px;background:#1b55dc;color:#fff;box-shadow:3px 3px 0 #102b79;font-family:monospace;transition:transform .08s,box-shadow .08s,background .08s}#cheat-menu .cm-action:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #102b79}#cheat-menu .cm-action:hover{border-color:#f2e900;background:#3475ff}#cheat-menu .cm-action .cm-icon{border:2px solid #fff;border-radius:2px;background:#1044c3;color:#f2e900;font-family:monospace}#cheat-menu .cm-action b{font-family:monospace;font-size:11px;letter-spacing:.2px;color:#fff}#cheat-menu .cm-action small{color:#d9e4ff;font-family:monospace;font-weight:700}#cheat-menu .cm-action em{color:#f2e900}#cheat-menu .cm-action.cm-feature{border:3px solid #f2e900;border-radius:3px;background:linear-gradient(100deg,#1743bd,#2867f2);box-shadow:4px 4px 0 #102b79}#cheat-menu .cm-action.cm-feature .cm-icon{background:#103daF;color:#f2e900}" +
-      "#cheat-menu .cm-credit-row{color:#fff;font-family:monospace;font-weight:700}#cheat-menu #coach-credit-amount{position:relative;z-index:2;pointer-events:auto;user-select:text;-webkit-user-select:text;touch-action:manipulation;width:170px;min-width:100px;padding:12px;font-size:18px}#cheat-menu input[type=number]{border:2px solid #fff;border-radius:2px;background:#123db5;color:#fff;font-family:monospace;box-shadow:inset 2px 2px 0 #0b2e91}#cheat-menu .cm-credit-actions button{border:2px solid #fff;border-radius:2px;background:#174bd0;color:#fff;box-shadow:3px 3px 0 #102b79;font-family:monospace}#cheat-menu .cm-credit-actions button:last-child{border:2px solid #fff;border-radius:2px;background:#f2e900;color:#142d79;box-shadow:3px 3px 0 #102b79}#cheat-menu .cm-footer{border-top:2px solid #f2e900;color:#e0e9ff;font-family:monospace;font-weight:700}#cheat-menu .cm-footer span:last-child{color:#f2e900}#cheat-menu #cheat-status{border:2px solid #fff;border-radius:2px;background:#123db5;color:#fff;font-family:monospace;font-weight:700}" +
+      "#cheat-menu .cm-credit-row{color:#fff;font-family:monospace;font-weight:700}#cheat-menu #coach-credit-amount{display:block;position:relative;z-index:2147483647;pointer-events:auto!important;user-select:text;-webkit-user-select:text;touch-action:pan-y;width:170px;min-width:100px;min-height:46px;padding:12px;font-size:18px;opacity:1}#cheat-menu input[type=number]{border:2px solid #fff;border-radius:2px;background:#123db5;color:#fff;font-family:monospace;box-shadow:inset 2px 2px 0 #0b2e91}#cheat-menu .cm-credit-actions button{border:2px solid #fff;border-radius:2px;background:#174bd0;color:#fff;box-shadow:3px 3px 0 #102b79;font-family:monospace}#cheat-menu .cm-credit-actions button:last-child{border:2px solid #fff;border-radius:2px;background:#f2e900;color:#142d79;box-shadow:3px 3px 0 #102b79}#cheat-menu .cm-footer{border-top:2px solid #f2e900;color:#e0e9ff;font-family:monospace;font-weight:700}#cheat-menu .cm-footer span:last-child{color:#f2e900}#cheat-menu #cheat-status{border:2px solid #fff;border-radius:2px;background:#123db5;color:#fff;font-family:monospace;font-weight:700}" +
       "#bullet-runner-indicator{border:3px solid #fff;border-radius:2px;background:#174bd0;color:#f2e900;font-family:monospace;box-shadow:4px 4px 0 #102b79}#cheat-menu button:focus-visible,#cheat-menu input:focus-visible{outline:3px dashed #f2e900;outline-offset:3px}";
 
 
@@ -596,7 +596,21 @@
     panel.querySelector("#max-coaches").addEventListener("click", maxCoaches);
     panel.querySelector("#champion-badges").addEventListener("click", awardChampionshipBadges);
     panel.querySelector("#hard-refresh").addEventListener("click", hardRefresh);
-    panel.querySelector("#coach-credit-amount").addEventListener("focus", function () { this.select(); });
+    var creditField = panel.querySelector("#coach-credit-amount");
+    creditField.readOnly = false;
+    creditField.disabled = false;
+    creditField.tabIndex = 0;
+    creditField.addEventListener("focus", function () { this.select(); });
+    ["touchstart", "touchend", "pointerdown", "mousedown", "click"].forEach(function (type) {
+      creditField.addEventListener(type, function (event) {
+        event.stopPropagation();
+        if (type === "touchend" || type === "pointerdown" || type === "mousedown" || type === "click") {
+          creditField.focus();
+        }
+      }, { passive: type === "touchstart" || type === "touchend" });
+    });
+    creditField.addEventListener("keydown", function (event) { event.stopPropagation(); });
+    creditField.addEventListener("input", function (event) { event.stopPropagation(); });
     panel.querySelector("#coach-credit-amount").addEventListener("click", function (event) { event.stopPropagation(); });
     panel.querySelector("#coach-credit-amount").addEventListener("touchstart", function (event) { event.stopPropagation(); }, { passive: true });
     panel.querySelector("#max-morale").addEventListener("click", maxMorale);
