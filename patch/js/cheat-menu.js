@@ -516,10 +516,10 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.7</span></div>' +
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V2.8</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
-      '<div class="cm-section"><div class="cm-section-title"><span>01</span> TEAM & ROSTER</div><div class="cheat-grid">' +
+      '<div class="cm-section"><button class="cm-section-title cm-dropdown-toggle" type="button" aria-expanded="false" aria-controls="cm-team-options"><span>01</span> TEAM & ROSTER <em>＋</em></button><div class="cheat-grid cm-dropdown-content" id="cm-team-options" hidden>' +
       '<button class="cm-action cm-feature" id="max-player-stats" type="button"><span class="cm-icon">★</span><span><b>BUILD A GOD SQUAD</b><small>Replace roster with max-stat players</small></span><em>›</em></button>' +
       '<button class="cm-action" id="max-current-roster" type="button"><span class="cm-icon">↗</span><span><b>Max player stats</b><small>Upgrade current roster</small></span></button>' +
       '<button class="cm-action" id="max-morale" type="button"><span class="cm-icon">♥</span><span><b>Max morale</b><small>Players and staff to 100</small></span></button>' +
@@ -528,14 +528,14 @@
       '<button class="cm-action cm-feature" id="full-team-recovery" type="button"><span class="cm-icon">✦</span><span><b>FULL TEAM RECOVERY</b><small>One tap: max morale, clear injuries, restore condition</small></span><em>›</em></button>' +
       '<button class="cm-action" id="max-facilities" type="button"><span class="cm-icon">⌂</span><span><b>Max facilities</b><small>Training, rehab, stadium</small></span></button>' +
       '</div></div>' +
-      '<div class="cm-section"><div class="cm-section-title"><span>02</span> CAREER & MATCH</div><div class="cheat-grid">' +
+      '<div class="cm-section"><button class="cm-section-title cm-dropdown-toggle" type="button" aria-expanded="false" aria-controls="cm-career-options"><span>02</span> CAREER & MATCH <em>＋</em></button><div class="cheat-grid cm-dropdown-content" id="cm-career-options" hidden>' +
       '<button class="cm-action" id="max-fans" type="button"><span class="cm-icon">★</span><span><b>MAX FANS</b><small>Max fan count and fan morale when available</small></span></button>' +
       '<button class="cm-action" id="max-coaches" type="button"><span class="cm-icon">♟</span><span><b>BEST COACHES</b><small>Upgrade coaching staff ratings</small></span></button>' +
       '<button class="cm-action" id="champion-badges" type="button"><span class="cm-icon">🏆</span><span><b>CHAMPION BADGES</b><small>Add championship flags when supported</small></span></button>' +
       '<button class="cm-action" id="hard-refresh" type="button"><span class="cm-icon">↻</span><span><b>HARD REFRESH</b><small>Clear cached game files and reload</small></span></button>' +
       '<button class="cm-action cm-feature" id="auto-win" type="button"><span class="cm-icon">🏆</span><span><b>AUTO WIN</b><small>Finish the active match as a win</small></span><em>›</em></button>' +
       '</div></div>' +
-      '<div class="cm-section"><div class="cm-section-title"><span>03</span> PLAYER BOOSTS</div><div class="cheat-grid">' +
+      '<div class="cm-section"><button class="cm-section-title cm-dropdown-toggle" type="button" aria-expanded="false" aria-controls="cm-player-options"><span>03</span> PLAYER BOOSTS <em>＋</em></button><div class="cheat-grid cm-dropdown-content" id="cm-player-options" hidden>' +
       '<button class="cm-action cm-feature" id="infinite-condition" type="button"><span class="cm-icon">∞</span><span><b>INFINITE CONDITION</b><small>Keep your roster at 100% condition automatically</small></span><em>›</em></button>' +
       '</div></div>' +
       '<div class="cm-section"><div class="cm-section-title"><span>04</span> COACH CREDITS</div><div class="cm-credit-row"><label for="coach-credit-amount">Add any amount</label><input id="coach-credit-amount" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" value="1000" aria-label="Coach credits amount"></div><div class="cm-credit-actions"><button id="add-coach-credits" type="button">＋ Add credits</button><button id="max-coach-credits" type="button">MAX 999,999</button></div></div>' +
@@ -546,6 +546,7 @@
     style.textContent =
       "#cheat-menu{--cm-muted:#9eb0c5;position:fixed;z-index:2147483647;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-height:min(92dvh,900px);overflow:auto;padding:clamp(15px,3vw,25px);background:radial-gradient(ellipse at 90% 0%,#263e5c 0%,transparent 42%),linear-gradient(145deg,#14243a,#0b1422 78%);color:#f4f7fb;border:1px solid #536982;border-radius:22px;box-shadow:0 28px 90px #000c,0 0 0 1px #ffffff0c inset;font:14px/1.35 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}";
     style.textContent +=
+      "#cheat-menu .cm-dropdown-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;text-align:left;cursor:pointer;padding:13px 15px;border:2px solid #f2e900;border-radius:3px;background:#174bd0;color:#fff;font:900 13px monospace;box-shadow:4px 4px 0 #102b79;margin:8px 0 10px}#cheat-menu .cm-dropdown-toggle em{font-style:normal;color:#f2e900;font-size:20px}#cheat-menu .cm-dropdown-content{padding:5px 2px 12px;animation:cmDropIn .14s ease-out}#cheat-menu .cm-dropdown-content[hidden]{display:none}@keyframes cmDropIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}" +
       "#cheat-menu[hidden]{display:none}#cheat-menu *{box-sizing:border-box}#cheat-menu .cm-topline{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}#cheat-menu .cm-live{font-size:10px;letter-spacing:2px;font-weight:900;color:#9db1c8}#cheat-menu .cm-live i{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#54e39b;box-shadow:0 0 12px #54e39b}#cheat-menu .cm-version{font-size:10px;font-weight:900;letter-spacing:1px;color:#a8bbd0;background:#ffffff10;border:1px solid #ffffff16;padding:5px 9px;border-radius:20px}";
     style.textContent +=
       "#cheat-menu .cm-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:17px}#cheat-menu .cm-eyebrow{font-size:10px;font-weight:900;letter-spacing:3px;color:#ffd45a;margin-bottom:3px}#cheat-menu h2{font-size:clamp(25px,6vw,34px);line-height:1;margin:0;font-weight:950;letter-spacing:-1.5px;color:#fff}#cheat-menu h2 b{color:#ffd45a}#cheat-menu .cm-header p{margin:8px 0 0;color:var(--cm-muted);font-size:12px}#cheat-menu .cm-close{width:36px;height:36px;border-radius:11px;border:1px solid #ffffff22;background:#ffffff0c;color:#fff;font-size:25px;line-height:1;cursor:pointer}";
@@ -590,6 +591,15 @@
     document.body.appendChild(panel);
     status = panel.querySelector("#cheat-status");
 
+    panel.querySelectorAll(".cm-dropdown-toggle").forEach(function (toggle) {
+      toggle.addEventListener("click", function () {
+        var content = panel.querySelector("#" + toggle.getAttribute("aria-controls"));
+        var open = toggle.getAttribute("aria-expanded") === "true";
+        toggle.setAttribute("aria-expanded", open ? "false" : "true");
+        content.hidden = open;
+        toggle.querySelector("em").textContent = open ? "＋" : "−";
+      });
+    });
     panel.querySelector("#add-coach-credits").addEventListener("click", addCredits);
     panel.querySelector("#max-coach-credits").addEventListener("click", maxCoachCredits);
     panel.querySelector("#max-fans").addEventListener("click", maxFans);
