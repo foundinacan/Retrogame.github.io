@@ -417,6 +417,8 @@
     }
     if (!matchActive || typeof global === "undefined" ||
         global.gmlmaster_ball === undefined) return;
+    // Flight owns carrier movement; do not apply the separate 10x runner boost.
+    if (flyMode) return;
 
     var balls = GetWithArray(global.gmlmaster_ball);
     var ball = null;
