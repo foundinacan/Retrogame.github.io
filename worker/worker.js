@@ -55,7 +55,7 @@ export class RemoteHub {
     if (url.pathname === "/api/sessions" && request.method === "POST") {
       const rooms = await this.state.storage.get("rooms") || {};
       let code;
-      do { code = randomToken(4).toUpperCase(); } while (rooms[code]);
+      do { code = randomToken(6).toUpperCase(); } while (rooms[code]);
       const room = { name: sessionName(), token: randomToken(), createdAt: Date.now(),
         lastSeen: Date.now(), hostConnected: false };
       rooms[code] = room;
