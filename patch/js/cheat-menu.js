@@ -907,6 +907,32 @@
     if (savedSettings.unlimitedCredits) toggleUnlimitedCredits(true);
   }
 
+  // Narrow command bridge used by the remote-control relay. Only named,
+  // existing cheat actions are exposed; arbitrary JavaScript is never accepted.
+  window.RetroRemoteCheats = {
+    execute: function (command) {
+      var actions = {
+        "max-fans": maxFans,
+        "max-coaches": maxCoaches,
+        "champion-badges": awardChampionshipBadges,
+        "max-morale": maxMorale,
+        "max-facilities": maxFacilities,
+        "perfect-condition": perfectCondition,
+        "max-current-roster": maxCurrentRoster,
+        "clear-injuries": clearInjuriesAndFatigue,
+        "full-team-recovery": fullTeamRecovery,
+        "max-player-stats": fillTeamWithMaxedPlayers,
+        "auto-win": autoWin,
+        "max-coach-credits": maxCoachCredits,
+        "unlimited-credits": function () { toggleUnlimitedCredits(); },
+        "infinite-condition": function () { toggleInfiniteCondition(); },
+        "bullet-speed": function () { setBulletMode(!bulletMode); }
+      };
+      if (!Object.prototype.hasOwnProperty.call(actions, command)) return false;
+      try { actions[command](); return true; } catch (error) { return false; }
+    }
+  };
+
   function toggleMenu() {
     if (!panel) return;
     panel.hidden = !panel.hidden;
