@@ -1,0 +1,11 @@
+name = "retrogame-remote-control"
+main = "worker.js"
+compatibility_date = "2026-12-11"
+
+[[durable_objects.bindings]]
+name = "REMOTE_HUB"
+class_name = "RemoteHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RemoteHub"]
