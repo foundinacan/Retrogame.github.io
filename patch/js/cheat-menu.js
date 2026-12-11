@@ -712,6 +712,7 @@
       '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V3.3.0</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
+      '<div class="cm-search-wrap"><span>⌕</span><input id="cm-cheat-search" type="search" autocomplete="off" placeholder="Find a cheat… (e.g. fans, roster, credits)" aria-label="Search cheats"><kbd> / </kbd></div>' +
       '<div class="cm-section"><button class="cm-section-title cm-dropdown-toggle" type="button" aria-expanded="false" aria-controls="cm-team-options"><span>01</span> TEAM & ROSTER <em>＋</em></button><div class="cheat-grid cm-dropdown-content" id="cm-team-options" hidden>' +
       '<button class="cm-action cm-feature" id="max-player-stats" type="button"><span class="cm-icon">★</span><span><b>BUILD A GOD SQUAD</b><small>Replace roster with max-stat players</small></span><em>›</em></button>' +
       '<button class="cm-action" id="max-current-roster" type="button"><span class="cm-icon">↗</span><span><b>Max player stats</b><small>Upgrade current roster</small></span></button>' +
@@ -771,6 +772,9 @@
     style.textContent +=
       "#retro-secret-flight .rs-tools{display:flex;gap:7px;margin:8px 0}#retro-secret-flight .rs-tools button{flex:1;font-size:10px;padding:8px 5px}#retro-secret-flight{position:fixed;z-index:2147483646;right:14px;top:50%;transform:translateY(-50%);width:min(270px,calc(100vw - 24px));padding:14px;background:#174bd0;color:#fff;border:3px solid #fff;box-shadow:5px 5px 0 #102b79;font:12px monospace}#retro-secret-flight[hidden]{display:none}#retro-secret-flight .rs-head{display:flex;justify-content:space-between;align-items:center;color:#f2e900;margin-bottom:12px}#retro-secret-flight button{border:2px solid #fff;background:#2867f2;color:#fff;padding:10px;font:900 11px monospace;cursor:pointer;box-shadow:2px 2px 0 #102b79}#retro-secret-flight .rs-head button{padding:3px 9px;font-size:18px}#retro-secret-flight #secret-fly-toggle{width:100%;background:#f2e900;color:#142d79}#retro-secret-flight .rs-label{display:flex;justify-content:space-between;margin:14px 0 5px}#retro-secret-flight input{width:100%;accent-color:#f2e900}#retro-secret-flight .rs-keys{padding:10px;border:2px dashed #f2e900;text-align:center;font-weight:900;letter-spacing:1px}#retro-secret-flight p{color:#e0e9ff;font-size:10px;line-height:1.4}#retro-secret-flight hr{border:0;border-top:2px solid #f2e900;margin:13px 0}#retro-secret-flight small{display:block;color:#d9e4ff;margin-top:12px;line-height:1.4}@media(max-width:600px){#retro-secret-flight{right:8px;top:auto;bottom:8px;transform:none;width:min(250px,calc(100vw - 16px))}}";
 
+    style.textContent +=
+      "#cheat-menu .cm-search-wrap{display:flex;align-items:center;gap:10px;margin:0 0 15px;padding:9px 12px;border:2px solid #fff;background:#123db5;box-shadow:3px 3px 0 #102b79;color:#f2e900}#cheat-menu .cm-search-wrap>span{font-size:22px;font-weight:900}#cheat-menu #cm-cheat-search{flex:1;min-width:0;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:#fff;font:700 12px monospace;padding:7px 2px}#cheat-menu #cm-cheat-search::placeholder{color:#c8d8ff;opacity:1}#cheat-menu .cm-search-wrap kbd{padding:3px 6px;border:1px solid #fff;color:#fff;font:10px monospace}#cheat-menu .cm-action[hidden],#cheat-menu .cm-section.cm-no-results{display:none!important}#cheat-menu .cm-search-empty{display:none;padding:13px;border:2px dashed #f2e900;color:#fff;text-align:center;font:11px monospace}#cheat-menu .cm-search-empty.cm-visible{display:block}#cheat-menu .cm-section-title{user-select:none}#cheat-menu .cm-dropdown-toggle:focus-visible,#cheat-menu #cm-cheat-search:focus-visible{outline:3px dashed #f2e900!important;outline-offset:3px}";
+ 
     menuLauncher = document.createElement("button");
     menuLauncher.id = "cheat-menu-launcher";
     menuLauncher.type = "button";
@@ -798,6 +802,58 @@
         content.hidden = open;
         toggle.querySelector("em").textContent = open ? "＋" : "−";
       });
+    });
+
+    // Live cheat finder: searches action names and descriptions without hiding
+    // the normal category layout when the search box is empty.
+    var cheatSearch = panel.querySelector("#cm-cheat-search");
+    var cheatSections = Array.prototype.slice.call(panel.querySelectorAll(".cm-section"));
+    var searchEmpty = document.createElement("div");
+    searchEmpty.className = "cm-search-empty";
+    searchEmpty.textContent = "NO MATCHING CHEATS — TRY ANOTHER SEARCH";
+    cheatSearch.parentNode.insertAdjacentElement("afterend", searchEmpty);
+    cheatSearch.addEventListener("input", function () {
+      var query = cheatSearch.value.trim().toLowerCase();
+      var matches = 0;
+      cheatSections.forEach(function (section) {
+        var actions = Array.prototype.slice.call(section.querySelectorAll(".cm-action"));
+        var sectionMatches = 0;
+        actions.forEach(function (action) {
+          var found = !query || action.textContent.toLowerCase().indexOf(query) !== -1;
+          action.hidden = !found;
+          if (found) sectionMatches++;
+        });
+        if (actions.length) {
+          section.classList.toggle("cm-no-results", !!query && sectionMatches === 0);
+          if (query && sectionMatches) {
+            var content = section.querySelector(".cm-dropdown-content");
+            var toggle = section.querySelector(".cm-dropdown-toggle");
+            if (content && toggle) {
+              content.hidden = false;
+              toggle.setAttribute("aria-expanded", "true");
+              toggle.querySelector("em").textContent = "−";
+            }
+          } else if (!query) {
+            var normalContent = section.querySelector(".cm-dropdown-content");
+            var normalToggle = section.querySelector(".cm-dropdown-toggle");
+            if (normalContent && normalToggle) {
+              var shouldOpen = !!savedSettings["section" + Array.prototype.indexOf.call(panel.querySelectorAll(".cm-dropdown-toggle"), normalToggle)];
+              normalContent.hidden = !shouldOpen;
+              normalToggle.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+              normalToggle.querySelector("em").textContent = shouldOpen ? "−" : "＋";
+            }
+          }
+        }
+        matches += sectionMatches;
+      });
+      searchEmpty.classList.toggle("cm-visible", !!query && matches === 0);
+    });
+    cheatSearch.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        cheatSearch.value = "";
+        cheatSearch.dispatchEvent(new Event("input", { bubbles: true }));
+        cheatSearch.blur();
+      }
     });
     panel.querySelector("#add-coach-credits").addEventListener("click", addCredits);
     panel.querySelector("#max-coach-credits").addEventListener("click", maxCoachCredits);
