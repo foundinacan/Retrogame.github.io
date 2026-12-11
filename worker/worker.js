@@ -62,7 +62,7 @@ export class RemoteHub {
       await this.state.storage.put("rooms", rooms);
       return json({ code, name: room.name, token: room.token });
     }
-    const match = url.pathname.match(/^\/api\/sessions\/([A-F0-9]{8})(?:\/(heartbeat|ws))?$/i);
+    const match = url.pathname.match(/^\/api\/sessions\/([A-F0-9]{12})(?:\/(heartbeat|ws))?$/i);
     if (!match) return json({ error: "Not found" }, 404);
     const code = match[1].toUpperCase();
     const action = match[2] || "";
