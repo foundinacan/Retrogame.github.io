@@ -709,7 +709,7 @@
     panel.setAttribute("aria-label", "Retro Bowl cheat menu");
     panel.hidden = true;
     panel.innerHTML =
-      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V3.3.0</span></div>' +
+      '<div class="cm-topline"><span class="cm-live"><i></i> GAME TOOLS</span><span class="cm-version">V3.4.0</span></div>' +
       '<header class="cm-header"><div><div class="cm-eyebrow">RETRO BOWL</div><h2>CHEAT <b>CONTROL</b></h2><p>Customize your career. Play your way.</p></div><button class="cm-close" id="close-cheat-menu" type="button" aria-label="Close menu">×</button></header>' +
       '<div class="cm-speedbar"><div><strong>⚡ BULLET RUNNER</strong><small>Only the ball carrier gets boosted speed</small></div><button id="bullet-speed" class="cm-toggle" type="button">OFF · 10×</button></div>' +
       '<div class="cm-search-wrap"><span>⌕</span><input id="cm-cheat-search" type="search" autocomplete="off" placeholder="Find a cheat… (e.g. fans, roster, credits)" aria-label="Search cheats"><kbd> / </kbd></div>' +
