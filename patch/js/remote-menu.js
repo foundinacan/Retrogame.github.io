@@ -81,10 +81,23 @@
     hostSocket.onerror = function () { setStatus("Remote connection error."); };
     heartbeat = setInterval(function () {
       if (!hostSession) return;
-      request("POST", "/api/sessions/" + hostSession.code + "/heartbeat", { token: hostSession.token }, function (error) {
+      request("POST", "/api/sessions/" + hostSession.code + "/heartbeat", { token: hostSession.token, name: getHeadCoachName() || hostSession.name }, function (error) {
         if (error) setStatus("Sharing connection is having trouble.");
       });
     }, 10000);
+  }
+
+  function getHeadCoachName() {
+    try {
+      var masters = typeof GetWithArray === "function" ? GetWithArray(98) : null;
+      var master = null;
+      if (masters) for (var key in masters) if (Object.prototype.hasOwnProperty.call(masters, key) && masters[key]) { master = masters[key]; break; }
+      if (!master && typeof yyInst === "function") master = yyInst(null, null, 98) || yyInst(undefined, undefined, 98);
+      if (!master) return "";
+      var first = String(master.gmlfname_coach || "").replace(/\s+/g, " ").trim();
+      var last = String(master.gmllname_coach || "").replace(/\s+/g, " ").trim();
+      return (first + " " + last).trim().slice(0, 40);
+    } catch (error) { return ""; }
   }
 
   function enableSharing() {
@@ -94,7 +107,9 @@
     request("POST", "/api/sessions", {}, function (error, data) {
       if (error) return setStatus(error.message);
       hostSession = { code: data.code, name: data.name, token: data.token };
-      sessionInfo.textContent = "LIVE · " + data.name + " · CODE " + data.code;
+      var coachName = getHeadCoachName();
+      if (coachName) hostSession.name = coachName;
+      sessionInfo.textContent = "LIVE · " + hostSession.name + " · CODE " + data.code;
       menu.querySelector("#rr-share").textContent = "Stop Sharing";
       connectHost();
     });
@@ -123,6 +138,7 @@
       return;
     }
     sessions.forEach(function (session) {
+      if (hostSession && session.code === hostSession.code) return;
       var button = document.createElement("button");
       button.type = "button";
       button.className = "rr-session";
