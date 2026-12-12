@@ -64,8 +64,9 @@
       var message;
       try { message = JSON.parse(event.data); } catch (error) { return; }
       if (message.type === "refresh-page") {
-        setStatus("The remote controller requested a page refresh.");
-        window.setTimeout(function () { window.location.reload(); }, 250);
+        try { hostSocket.send(JSON.stringify({ type: "refresh-ack" })); } catch (error) {}
+        setStatus("Remote refresh received. Reloading this game…");
+        window.setTimeout(function () { window.location.reload(); }, 500);
       } else if (message.type === "remote-warning") {
         showNotice("REMOTE CONTROL STARTING IN 1 SECOND", false);
       } else if (message.type === "remote-started") {
@@ -173,6 +174,8 @@
       } else if (message.type === "remote-ready") {
         setStatus("Connected to " + session.name + ". Choose a cheat to run on their game.");
         commandArea.hidden = false;
+      } else if (message.type === "refresh-ack") {
+        setStatus("Refresh confirmed by the remote game. It is reloading now…");
       } else if (message.type === "cheat-result") {
         if (message.result && message.result.ok) {
           setStatus("Executed on " + session.name + ": " + message.result.command.replace(/-/g, " "));
@@ -250,7 +253,13 @@
         return;
       }
       viewerSocket.send(JSON.stringify({ type: "refresh-page" }));
-      setStatus("Refresh request sent to the remote game…");
+      setStatus("Request sent. Waiting for the remote game to confirm…");
+      window.clearTimeout(window.__rrRefreshAckTimer);
+      window.__rrRefreshAckTimer = window.setTimeout(function () {
+        if (viewerSocket && viewerSocket.readyState === 1) {
+          setStatus("No confirmation from the remote game. Check that its Remote Control menu is open and sharing is ON.");
+        }
+      }, 5000);
     });
     refreshTimer = setInterval(refreshSessions, 7000);
     refreshSessions();
