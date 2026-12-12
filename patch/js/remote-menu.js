@@ -285,15 +285,11 @@
     }
   }, false);
 
+  // Do not synchronously delete the session during page unload.
+  // A remote refresh intentionally unloads this page; blocking cleanup here
+  // can interfere with navigation. The Worker marks closed hosts offline,
+  // and stale sessions are automatically hidden after their heartbeat expires.
   window.addEventListener("beforeunload", function () {
-    if (hostSession) {
-      try {
-        var xhr = new XMLHttpRequest();
-        xhr.open("DELETE", REMOTE_API_BASE.replace(/\/$/, "") + "/api/sessions/" + hostSession.code, false);
-        xhr.setRequestHeader("Content-Type", "application/json");
-        xhr.send(JSON.stringify({ token: hostSession.token }));
-      } catch (error) {}
-    }
     clearHostTimers();
   });
 
