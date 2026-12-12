@@ -198,7 +198,7 @@
     menu.hidden = true;
     menu.innerHTML =
       '<button type="button" class="rr-close" id="rr-close">X</button>' +
-      '<h2>REMOTE CONTROL</h2><p>Share your active game or connect to another live session. Session names and codes are temporary.</p>' +
+      '<h2>REMOTE CONTROL</h2><p>Your game is shared by default so other players can find it. Anyone who connects can run the listed cheats after the one-second warning. Choose Stop Sharing to opt out.</p>' +
       '<div class="rr-section"><b>YOUR GAME</b><div class="rr-session-info" id="rr-session-info">Not sharing</div>' +
       '<button type="button" class="rr-main" id="rr-share">Share This Game</button></div>' +
       '<div class="rr-section"><b>ACTIVE GAMES</b><div class="rr-session-list" id="rr-session-list"></div>' +
@@ -227,6 +227,8 @@
     menu.querySelector("#rr-refresh").addEventListener("click", refreshSessions);
     refreshTimer = setInterval(refreshSessions, 7000);
     refreshSessions();
+    // Opt-out default: publish this active game as soon as the menu is initialized.
+    enableSharing();
   }
 
   function toggleMenu() {
