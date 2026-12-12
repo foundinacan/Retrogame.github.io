@@ -2,7 +2,7 @@
   "use strict";
 
   // Replace this value with the workers.dev URL after deploying worker/.
-  var REMOTE_API_BASE = "https://YOUR-WORKER.workers.dev";
+  var REMOTE_API_BASE = "https://retrogame-remote-control.fishtv807.workers.dev";
   var apiReady = REMOTE_API_BASE.indexOf("YOUR-WORKER") === -1;
   var menu, notice, statusLine, sessionInfo, sessionList, commandArea;
   var hostSocket = null, viewerSocket = null, heartbeat = null, refreshTimer = null;
