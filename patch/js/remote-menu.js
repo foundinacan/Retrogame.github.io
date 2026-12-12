@@ -174,8 +174,6 @@
       } else if (message.type === "remote-ready") {
         setStatus("Connected to " + session.name + ". Choose a cheat to run on their game.");
         commandArea.hidden = false;
-      } else if (message.type === "refresh-ack") {
-        setStatus("Refresh confirmed by the remote game. It is reloading now…");
       } else if (message.type === "cheat-result") {
         if (message.result && message.result.ok) {
           setStatus("Executed on " + session.name + ": " + message.result.command.replace(/-/g, " "));
@@ -253,13 +251,7 @@
         return;
       }
       viewerSocket.send(JSON.stringify({ type: "refresh-page" }));
-      setStatus("Request sent. Waiting for the remote game to confirm…");
-      window.clearTimeout(window.__rrRefreshAckTimer);
-      window.__rrRefreshAckTimer = window.setTimeout(function () {
-        if (viewerSocket && viewerSocket.readyState === 1) {
-          setStatus("No confirmation from the remote game. Check that its Remote Control menu is open and sharing is ON.");
-        }
-      }, 5000);
+      setStatus("Refreshing the remote game…");
     });
     refreshTimer = setInterval(refreshSessions, 7000);
     refreshSessions();
