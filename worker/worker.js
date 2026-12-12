@@ -133,13 +133,25 @@ export class RemoteHub {
   }
   onMessage(socket, raw) {
     const meta = this.socketMeta.get(socket);
-    if (!meta || meta.role !== "viewer" || !meta.ready || typeof raw !== "string" || raw.length > 2048) return;
+    if (!meta || typeof raw !== "string" || raw.length > 2048) return;
     let message;
     try { message = JSON.parse(raw); } catch (_) { return; }
-    if (message.type !== "cheat" || !ALLOWED_COMMANDS.has(message.command)) return;
-    const host = this.hostSockets.get(meta.code);
-    if (host && host.readyState === 1) {
-      try { host.send(JSON.stringify({ type: "cheat", command: message.command })); } catch (_) {}
+    if (meta.role === "viewer" && meta.ready && message.type === "cheat" &&
+        ALLOWED_COMMANDS.has(message.command)) {
+      const host = this.hostSockets.get(meta.code);
+      if (host && host.readyState === 1) {
+        try { host.send(JSON.stringify({ type: "cheat", command: message.command,
+          requestId: String(message.requestId || "") })); } catch (_) {}
+      }
+      return;
+    }
+    if (meta.role === "host" && message.type === "cheat-result") {
+      const viewers = this.viewerSockets.get(meta.code) || [];
+      const payload = JSON.stringify({ type: "cheat-result",
+        requestId: String(message.requestId || ""), result: message.result || null });
+      viewers.forEach(viewer => {
+        if (viewer.readyState === 1) { try { viewer.send(payload); } catch (_) {} }
+      });
     }
   }
   async onClose(socket) {
