@@ -217,7 +217,8 @@
       '<div class="rr-section"><b>YOUR GAME</b><div class="rr-session-info" id="rr-session-info">Not sharing</div>' +
       '<button type="button" class="rr-main" id="rr-share">Share This Game</button></div>' +
       '<div class="rr-section"><b>ACTIVE GAMES</b><div class="rr-session-list" id="rr-session-list"></div>' +
-      '<button type="button" id="rr-refresh">Refresh Sessions</button></div>' +
+      '<button type="button" id="rr-refresh">Refresh Sessions</button>' +
+      '<button type="button" id="rr-page-refresh" style="width:100%;margin-top:8px;background:#f2e900;color:#142d79">↻ Refresh Page</button></div>' +
       '<div class="rr-section"><b>REMOTE CHEATS</b><div class="rr-command-grid" id="rr-command-grid" hidden></div></div>' +
       '<div class="rr-status" id="rr-status">Ready.</div>' +
       '<div class="rr-foot">Remote control starts after a one-second on-screen warning. Close this menu with Shift+H or Escape.</div>';
@@ -240,6 +241,7 @@
       if (hostSession) disableSharing(); else enableSharing();
     });
     menu.querySelector("#rr-refresh").addEventListener("click", refreshSessions);
+    menu.querySelector("#rr-page-refresh").addEventListener("click", function () { window.location.reload(); });
     refreshTimer = setInterval(refreshSessions, 7000);
     refreshSessions();
     // Opt-out default: publish this active game as soon as the menu is initialized.
