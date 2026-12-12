@@ -483,8 +483,8 @@
       stopBulletSpeed();
     }
 
-    var button = panel.querySelector("#bullet-speed");
-    button.textContent = bulletMode ? "✓ Bullet runner is ON (10×)" : "Bullet runner (10×)";
+    var button = panel && panel.querySelector("#bullet-speed");
+    if (button) button.textContent = bulletMode ? "✓ Bullet runner is ON (10×)" : "Bullet runner (10×)";
     if (bulletIndicator) {
       bulletIndicator.hidden = !bulletMode;
       bulletIndicator.textContent = "✓ RUNNER 10×";
@@ -929,7 +929,12 @@
         "bullet-speed": function () { setBulletMode(!bulletMode); }
       };
       if (!Object.prototype.hasOwnProperty.call(actions, command)) return false;
-      try { actions[command](); return true; } catch (error) { return false; }
+      try {
+        actions[command]();
+        return { ok: true, command: command, bulletMode: bulletMode };
+      } catch (error) {
+        return { ok: false, command: command, error: String(error && error.message || error) };
+      }
     }
   };
 
