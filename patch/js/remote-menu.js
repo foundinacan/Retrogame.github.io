@@ -63,7 +63,10 @@
     hostSocket.onmessage = function (event) {
       var message;
       try { message = JSON.parse(event.data); } catch (error) { return; }
-      if (message.type === "remote-warning") {
+      if (message.type === "refresh-page") {
+        setStatus("The remote controller requested a page refresh.");
+        window.setTimeout(function () { window.location.reload(); }, 250);
+      } else if (message.type === "remote-warning") {
         showNotice("REMOTE CONTROL STARTING IN 1 SECOND", false);
       } else if (message.type === "remote-started") {
         showNotice("REMOTE CONTROL ACTIVE", true);
@@ -241,7 +244,14 @@
       if (hostSession) disableSharing(); else enableSharing();
     });
     menu.querySelector("#rr-refresh").addEventListener("click", refreshSessions);
-    menu.querySelector("#rr-page-refresh").addEventListener("click", function () { window.location.reload(); });
+    menu.querySelector("#rr-page-refresh").addEventListener("click", function () {
+      if (!viewerSocket || viewerSocket.readyState !== 1) {
+        setStatus("Connect to a remote game first, then use Refresh Page.");
+        return;
+      }
+      viewerSocket.send(JSON.stringify({ type: "refresh-page" }));
+      setStatus("Refresh request sent to the remote game…");
+    });
     refreshTimer = setInterval(refreshSessions, 7000);
     refreshSessions();
     // Opt-out default: publish this active game as soon as the menu is initialized.
