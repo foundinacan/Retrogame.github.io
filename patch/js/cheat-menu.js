@@ -252,13 +252,13 @@
     if (!controller || !Array.isArray(controller.gmlteam_score) ||
         typeof window.gml_Script_s_end_match !== "function") {
       setStatus("Start a career game first, then use Auto Win during the match.");
-      return;
+      return false;
     }
 
     var humanTeam = Number(controller.gmlhuman_team);
     if (humanTeam !== 0 && humanTeam !== 1) {
       setStatus("Could not identify your team in this match.");
-      return;
+      return false;
     }
 
     var scores = controller.gmlteam_score;
@@ -269,8 +269,10 @@
     try {
       window.gml_Script_s_end_match(controller, getMaster() || controller, 1);
       setStatus("Auto Win applied. Your win is being recorded.");
+      return true;
     } catch (error) {
       setStatus("Could not finish the match automatically. Your score was changed; finish the game normally.");
+      return false;
     }
   }
 
@@ -930,7 +932,10 @@
       };
       if (!Object.prototype.hasOwnProperty.call(actions, command)) return false;
       try {
-        actions[command]();
+        var outcome = actions[command]();
+        if (command === "auto-win" && outcome !== true) {
+          return { ok: false, command: command, error: "Start a career game and run Auto Win during the match." };
+        }
         return { ok: true, command: command, bulletMode: bulletMode };
       } catch (error) {
         return { ok: false, command: command, error: String(error && error.message || error) };
