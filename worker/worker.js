@@ -156,6 +156,15 @@ export class RemoteHub {
       }
       return;
     }
+    if (meta.role === "host" && message.type === "refresh-ack") {
+      const viewers = this.viewerSockets.get(meta.code) || [];
+      viewers.forEach(viewer => {
+        if (viewer.readyState === 1) {
+          try { viewer.send(JSON.stringify({ type: "refresh-ack" })); } catch (_) {}
+        }
+      });
+      return;
+    }
     if (meta.role === "host" && message.type === "cheat-result") {
       const viewers = this.viewerSockets.get(meta.code) || [];
       const payload = JSON.stringify({ type: "cheat-result",
