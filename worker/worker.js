@@ -74,6 +74,10 @@ export class RemoteHub {
       const body = await request.json().catch(() => ({}));
       if (body.token !== room.token) return json({ error: "Unauthorized" }, 403);
       room.lastSeen = Date.now();
+      if (typeof body.name === "string") {
+        const cleanName = body.name.replace(/[\\x00-\\x1F\\x7F]/g, "").trim().slice(0, 40);
+        if (cleanName) room.name = cleanName;
+      }
       await this.state.storage.put("rooms", rooms);
       return json({ ok: true });
     }
