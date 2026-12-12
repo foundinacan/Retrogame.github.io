@@ -140,6 +140,13 @@ export class RemoteHub {
     if (!meta || typeof raw !== "string" || raw.length > 2048) return;
     let message;
     try { message = JSON.parse(raw); } catch (_) { return; }
+    if (meta.role === "viewer" && meta.ready && message.type === "refresh-page") {
+      const host = this.hostSockets.get(meta.code);
+      if (host && host.readyState === 1) {
+        try { host.send(JSON.stringify({ type: "refresh-page" })); } catch (_) {}
+      }
+      return;
+    }
     if (meta.role === "viewer" && meta.ready && message.type === "cheat" &&
         ALLOWED_COMMANDS.has(message.command)) {
       const host = this.hostSockets.get(meta.code);
