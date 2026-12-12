@@ -181,19 +181,11 @@
   function createMenu() {
     var style = document.createElement("style");
     style.textContent =
-      "#rr-launcher{position:fixed;z-index:2147483646;left:12px;top:54px;padding:8px 11px;background:#f2e900;color:#142d79;border:2px solid #fff;border-radius:2px;box-shadow:3px 3px 0 #102b79;font:bold 11px monospace;cursor:pointer}" +
       "#rr-menu{position:fixed;z-index:2147483647;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 20px));max-height:86vh;overflow:auto;padding:16px;background:#174bd0;color:#fff;border:3px solid #fff;box-shadow:6px 6px 0 #102b79;font:12px monospace}" +
       "#rr-menu[hidden],.rr-notice[hidden]{display:none}#rr-menu h2{margin:0 0 8px;color:#f2e900;font-size:19px}#rr-menu p{color:#e0e9ff;line-height:1.5}#rr-menu button{cursor:pointer;font:bold 11px monospace;border:2px solid #fff;background:#2867f2;color:#fff;padding:10px;box-shadow:2px 2px 0 #102b79}#rr-menu .rr-main{width:100%;background:#f2e900;color:#142d79;margin:8px 0}#rr-menu .rr-session-list{display:grid;gap:7px;margin:9px 0}#rr-menu .rr-session{width:100%;text-align:left}#rr-menu .rr-empty{padding:12px;border:1px dashed #f2e900;color:#e0e9ff}#rr-menu .rr-command-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}#rr-menu .rr-command-grid button{min-height:42px}#rr-menu .rr-command-grid[hidden]{display:none}#rr-menu .rr-status{margin:12px 0;padding:9px;background:#123db5;border:1px solid #fff;color:#f2e900;line-height:1.4}#rr-menu .rr-session-info{padding:9px;background:#123db5;border:1px dashed #f2e900;overflow-wrap:anywhere}#rr-menu .rr-close{float:right;padding:4px 9px}#rr-menu .rr-section{margin-top:14px;border-top:2px solid #f2e900;padding-top:10px}#rr-menu .rr-foot{font-size:9px;color:#d9e4ff;margin-top:12px}" +
       ".rr-notice{position:fixed;z-index:2147483647;top:12px;left:50%;transform:translateX(-50%);padding:10px 14px;background:#a94b00;color:#fff;border:3px solid #fff;box-shadow:4px 4px 0 #102b79;font:bold 12px monospace;text-align:center;max-width:calc(100vw - 20px)}.rr-notice.rr-active{background:#087b35;color:#fff}" +
       "@media(max-width:420px){#rr-menu .rr-command-grid{grid-template-columns:1fr}}";
     document.head.appendChild(style);
-
-    var launcher = document.createElement("button");
-    launcher.id = "rr-launcher";
-    launcher.type = "button";
-    launcher.textContent = "REMOTE · SHIFT+H";
-    launcher.addEventListener("click", toggleMenu);
-    document.body.appendChild(launcher);
 
     notice = document.createElement("div");
     notice.className = "rr-notice";
