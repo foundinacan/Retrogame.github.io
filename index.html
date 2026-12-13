@@ -109,9 +109,25 @@
           };
         }
 
-        // Keep GameMaker's native Pointer Events / Touch Events setup intact.
-        // Overriding _Jg here skipped its normal event registration and could
-        // leave the iPad game menu in a stuck input state.
+        // iPad Safari can deliver a pointer-down without a matching pointer-up
+        // to this older GameMaker build. That leaves its internal mouse button
+        // state stuck (the pressed button stays down and the game stops).
+        // On touch-first Apple devices, use GameMaker's own legacy touch
+        // handler instead of its Pointer Events path. Desktop input is untouched.
+        var isTouchApple = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        if (isTouchApple && typeof window._ng === "function") {
+          window._Jg = function () {
+            var gameCanvas = document.getElementById("canvas");
+            if (!gameCanvas || gameCanvas.__retroTouchInputInstalled) return;
+            gameCanvas.__retroTouchInputInstalled = true;
+            gameCanvas.addEventListener("touchstart", window._ng, { passive: false });
+            gameCanvas.addEventListener("touchmove", window._ng, { passive: false });
+            gameCanvas.addEventListener("touchend", window._ng, { passive: false });
+            gameCanvas.addEventListener("touchcancel", window._ng, { passive: false });
+            gameCanvas.style.touchAction = "none";
+          };
+        }
       })();
     </script>
     <script type="text/javascript" src="patch/js/cheat-menu.js?v=3.6.2"></script>
