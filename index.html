@@ -111,7 +111,7 @@
 
         // iPad Safari's Pointer Events path can lose taps/drags when pointerout fires.
         // Use GameMaker's native Touch Events path on touch-capable Apple devices.
-        if (typeof window._Jg === "function" && /iPad|iPhone|iPod/.test(navigator.userAgent)) {
+        if (typeof window._Jg === "function" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))) {
           var originalInputSetup = window._Jg;
           window._Jg = function () {
             var descriptor = Object.getOwnPropertyDescriptor(window, "PointerEvent");
