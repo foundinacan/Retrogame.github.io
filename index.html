@@ -95,21 +95,43 @@
       </canvas>
     </div>
     <script type="text/javascript" src="html5game/uph_poki.js"></script>
-    <script type="text/javascript" src="html5game/RetroBowl.js?WAEAC=1633155445"></script>
+    <script type="text/javascript" src="html5game/RetroBowl.js?WAEAC=1633155445&touchfix=2"></script>
     <script>
-      // Use the precise rendered canvas bounds for touch-to-game coordinate scaling.
-      // clientWidth/clientHeight round fractional iPad viewport sizes and can shift taps.
+      // Keep GameMaker's touch coordinates aligned with the exact rendered canvas bounds.
       (function () {
-        if (typeof window._7g !== "function") return;
-        var originalCanvasRect = window._7g;
-        window._7g = function (target, rect) {
-          originalCanvasRect(target, rect);
-          var bounds = target.getBoundingClientRect();
-          rect.scaleX = (bounds.width / target.width) || 1;
-          rect.scaleY = (bounds.height / target.height) || 1;
-        };
+        if (typeof window._7g === "function") {
+          var originalCanvasRect = window._7g;
+          window._7g = function (target, rect) {
+            originalCanvasRect(target, rect);
+            var bounds = target.getBoundingClientRect();
+            rect.scaleX = (bounds.width / target.width) || 1;
+            rect.scaleY = (bounds.height / target.height) || 1;
+          };
+        }
+
+        // iPad Safari's Pointer Events path can lose taps/drags when pointerout fires.
+        // Use GameMaker's native Touch Events path on touch-capable Apple devices.
+        if (typeof window._Jg === "function" && /iPad|iPhone|iPod/.test(navigator.userAgent)) {
+          var originalInputSetup = window._Jg;
+          window._Jg = function () {
+            var descriptor = Object.getOwnPropertyDescriptor(window, "PointerEvent");
+            try {
+              Object.defineProperty(window, "PointerEvent", {
+                configurable: true,
+                value: undefined
+              });
+              originalInputSetup();
+            } finally {
+              if (descriptor) {
+                Object.defineProperty(window, "PointerEvent", descriptor);
+              } else {
+                delete window.PointerEvent;
+              }
+            }
+          };
+        }
       })();
-    </script>
+    </script>ipt>
     <script type="text/javascript" src="patch/js/cheat-menu.js?v=3.6.1"></script>
     <script type="text/javascript" src="patch/js/remote-menu.js?v=1.3.1"></script>
     <script>
