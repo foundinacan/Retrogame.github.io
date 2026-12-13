@@ -109,27 +109,7 @@
           };
         }
 
-        // iPad Safari's Pointer Events path can lose taps/drags when pointerout fires.
-        // Use GameMaker's native Touch Events path on touch-capable Apple devices.
-        if (typeof window._Jg === "function" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))) {
-          var originalInputSetup = window._Jg;
-          window._Jg = function () {
-            var descriptor = Object.getOwnPropertyDescriptor(window, "PointerEvent");
-            try {
-              Object.defineProperty(window, "PointerEvent", {
-                configurable: true,
-                value: undefined
-              });
-              originalInputSetup();
-            } finally {
-              if (descriptor) {
-                Object.defineProperty(window, "PointerEvent", descriptor);
-              } else {
-                delete window.PointerEvent;
-              }
-            }
-          };
-        }
+
       })();
     </script>ipt>
     <script type="text/javascript" src="patch/js/cheat-menu.js?v=3.6.1"></script>
