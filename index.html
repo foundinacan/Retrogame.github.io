@@ -109,41 +109,9 @@
           };
         }
 
-        // This GameMaker build's Pointer Events path is unreliable for touch input
-        // on iPad Safari. Use its original Touch Events handlers on touch devices.
-        var hasTouchInput =
-          ("ontouchstart" in window) ||
-          (navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
-
-        if (hasTouchInput && typeof window._Jg === "function") {
-          var originalInputSetup = window._Jg;
-          window._Jg = function () {
-            var gameCanvas = document.getElementById("canvas");
-            if (gameCanvas && typeof window._ng === "function") {
-              // Refresh the canvas rectangle at the instant of every touch.
-              // iPad Safari can move the visual viewport after GameMaker starts,
-              // leaving its cached top coordinate stale and shifting hit tests.
-              var originalTouchHandler = window._ng;
-              if (!originalTouchHandler.__freshCanvasBounds) {
-                var freshBoundsTouchHandler = function (event) {
-                  if (typeof window._7g === "function" && window._8g) {
-                    window._7g(gameCanvas, window._8g);
-                  }
-                  return originalTouchHandler.apply(this, arguments);
-                };
-                freshBoundsTouchHandler.__freshCanvasBounds = true;
-                window._ng = freshBoundsTouchHandler;
-              }
-              gameCanvas.ontouchstart = window._ng;
-              gameCanvas.ontouchmove = window._ng;
-              gameCanvas.ontouchend = window._ng;
-              gameCanvas.ontouchcancel = window._ng;
-              gameCanvas.style.touchAction = "none";
-            } else {
-              return originalInputSetup.apply(this, arguments);
-            }
-          };
-        }
+        // Keep GameMaker's native Pointer Events / Touch Events setup intact.
+        // Overriding _Jg here skipped its normal event registration and could
+        // leave the iPad game menu in a stuck input state.
       })();
     </script>
     <script type="text/javascript" src="patch/js/cheat-menu.js?v=3.6.2"></script>
