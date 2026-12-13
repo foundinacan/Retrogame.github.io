@@ -120,6 +120,20 @@
           window._Jg = function () {
             var gameCanvas = document.getElementById("canvas");
             if (gameCanvas && typeof window._ng === "function") {
+              // Refresh the canvas rectangle at the instant of every touch.
+              // iPad Safari can move the visual viewport after GameMaker starts,
+              // leaving its cached top coordinate stale and shifting hit tests.
+              var originalTouchHandler = window._ng;
+              if (!originalTouchHandler.__freshCanvasBounds) {
+                var freshBoundsTouchHandler = function (event) {
+                  if (typeof window._7g === "function" && window._8g) {
+                    window._7g(gameCanvas, window._8g);
+                  }
+                  return originalTouchHandler.apply(this, arguments);
+                };
+                freshBoundsTouchHandler.__freshCanvasBounds = true;
+                window._ng = freshBoundsTouchHandler;
+              }
               gameCanvas.ontouchstart = window._ng;
               gameCanvas.ontouchmove = window._ng;
               gameCanvas.ontouchend = window._ng;
