@@ -104,10 +104,6 @@
           window._7g = function (target, rect) {
             originalCanvasRect(target, rect);
             var bounds = target.getBoundingClientRect();
-            rect.left = bounds.left;
-            rect.top = bounds.top;
-            rect.right = bounds.right;
-            rect.bottom = bounds.bottom;
             rect.scaleX = (bounds.width / target.width) || 1;
             rect.scaleY = (bounds.height / target.height) || 1;
           };
