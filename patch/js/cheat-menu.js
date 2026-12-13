@@ -655,6 +655,32 @@
     }
   }
 
+  var uiOutlineEnabled = false;
+  var uiOutlineStyle = null;
+
+  function setUIOutlines(enabled) {
+    uiOutlineEnabled = !!enabled;
+    document.documentElement.classList.toggle("retro-ui-outlines", uiOutlineEnabled);
+    if (!uiOutlineStyle) {
+      uiOutlineStyle = document.createElement("style");
+      uiOutlineStyle.id = "retro-ui-outline-style";
+      uiOutlineStyle.textContent =
+        "html.retro-ui-outlines body * { outline: 1px solid rgba(255, 70, 70, .78) !important; outline-offset: -1px !important; }" +
+        "html.retro-ui-outlines body canvas { outline: 2px solid #00e5ff !important; }" +
+        "html.retro-ui-outlines body button, html.retro-ui-outlines body input, html.retro-ui-outlines body select, html.retro-ui-outlines body textarea { outline: 2px solid #ffe600 !important; }" +
+        "html.retro-ui-outlines body img, html.retro-ui-outlines body video, html.retro-ui-outlines body iframe { outline: 2px solid #b56bff !important; }";
+      document.head.appendChild(uiOutlineStyle);
+    }
+    if (secretPanel) {
+      var outlineButton = secretPanel.querySelector("#secret-ui-outlines");
+      if (outlineButton) outlineButton.textContent = uiOutlineEnabled ? "▣ UI OUTLINES: ON" : "▣ UI OUTLINES: OFF";
+      var outlineStatus = secretPanel.querySelector("#secret-fly-status");
+      if (outlineStatus) outlineStatus.textContent = uiOutlineEnabled
+        ? "UI outlines are visible. Yellow = controls, cyan = game canvas, purple = media."
+        : (flyMode ? "Flight is on. Hold an arrow key to move." : "Flight is off.");
+    }
+  }
+
   function createSecretPanel() {
     secretPanel = document.createElement("aside");
     secretPanel.id = "retro-secret-flight";
@@ -663,7 +689,7 @@
       '<div class="rs-head"><b>☢ SECRET FLIGHT LAB</b><button id="secret-close" type="button" title="Hide secret menu">×</button></div>' +
       '<button id="secret-fly-toggle" type="button">FLIGHT: OFF</button>' +
       '<div class="rs-tools"><button id="secret-turbo" type="button">⚡ TURBO: OFF</button><button id="secret-dash" type="button">➤ SKY DASH</button></div>' +
-      '<div class="rs-tools"><button id="secret-hover" type="button">☁ HOVER: ON</button></div>' +
+      '<div class="rs-tools"><button id="secret-hover" type="button">☁ HOVER: ON</button><button id="secret-ui-outlines" type="button">▣ UI OUTLINES: OFF</button></div>' +
       '<div class="rs-label">FLIGHT SPEED <b id="secret-speed-value">5</b></div><input id="secret-speed" type="range" min="1" max="24" value="5">' +
       '<div class="rs-label">ALTITUDE <b id="secret-altitude-value">55</b></div><input id="secret-altitude" type="range" min="20" max="160" value="55">' +
       '<p class="rs-keys">ARROWS: steer · TURBO: 2.5× · DASH: burst forward</p>' +
@@ -678,6 +704,9 @@
     secretPanel.querySelector("#secret-hover").addEventListener("click", function () {
       flyHover = !flyHover;
       secretPanel.querySelector("#secret-hover").textContent = flyHover ? "☁ HOVER: ON" : "☁ HOVER: OFF";
+    });
+    secretPanel.querySelector("#secret-ui-outlines").addEventListener("click", function () {
+      setUIOutlines(!uiOutlineEnabled);
     });
     secretPanel.querySelector("#secret-dash").addEventListener("click", function () {
       if (!flyMode) { secretPanel.querySelector("#secret-fly-status").textContent = "Turn Flight on first."; return; }
