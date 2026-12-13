@@ -104,14 +104,38 @@
           window._7g = function (target, rect) {
             originalCanvasRect(target, rect);
             var bounds = target.getBoundingClientRect();
+            rect.left = bounds.left;
+            rect.top = bounds.top;
+            rect.right = bounds.right;
+            rect.bottom = bounds.bottom;
             rect.scaleX = (bounds.width / target.width) || 1;
             rect.scaleY = (bounds.height / target.height) || 1;
           };
         }
 
+        // This GameMaker build's Pointer Events path is unreliable for touch input
+        // on iPad Safari. Use its original Touch Events handlers on touch devices.
+        var hasTouchInput =
+          ("ontouchstart" in window) ||
+          (navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
 
+        if (hasTouchInput && typeof window._Jg === "function") {
+          var originalInputSetup = window._Jg;
+          window._Jg = function () {
+            var gameCanvas = document.getElementById("canvas");
+            if (gameCanvas && typeof window._ng === "function") {
+              gameCanvas.ontouchstart = window._ng;
+              gameCanvas.ontouchmove = window._ng;
+              gameCanvas.ontouchend = window._ng;
+              gameCanvas.ontouchcancel = window._ng;
+              gameCanvas.style.touchAction = "none";
+            } else {
+              return originalInputSetup.apply(this, arguments);
+            }
+          };
+        }
       })();
-    </script>ipt>
+    </script>
     <script type="text/javascript" src="patch/js/cheat-menu.js?v=3.6.1"></script>
     <script type="text/javascript" src="patch/js/remote-menu.js?v=1.3.1"></script>
     <script>
