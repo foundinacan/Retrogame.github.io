@@ -129,23 +129,31 @@
           };
         }
 
-        // GameMaker's iOS sample-rate workaround replaces AudioContext and
-        // recreates sound gains, but leaves the main audio bus attached to the
-        // previous context. Rebuild that bus immediately after each reset so
-        // later sound connections never cross AudioContext instances.
-        if (typeof window._sg === "function" && typeof window._n61 === "function" &&
-            !window._sg.__retroAudioBusFix) {
-          var originalAudioContextReset = window._sg;
-          var safeAudioContextReset = function () {
-            var result = originalAudioContextReset.apply(this, arguments);
-            try { window._n61(); }
-            catch (audioBusError) {
-              console.warn("Retro Bowl audio bus refresh failed:", audioBusError);
+        // On iOS, this GameMaker build recreates AudioContext during the
+        // first touch. That leaves existing audio nodes/worklets attached
+        // to the old context and causes InvalidAccessError during gameplay.
+        // Keep the existing context and unlock it silently instead.
+        if (isTouchApple && typeof window._sg === "function" &&
+            !window._sg.__retroIOSAudioUnlockFix) {
+          var safeIOSAudioUnlock = function () {
+            try {
+              var context = window.g_WebAudioContext;
+              if (!context || context.state === "closed") return;
+              if (context.state === "suspended" && typeof context.resume === "function") {
+                context.resume().catch(function () {});
+              }
+              var source = context.createBufferSource();
+              var gain = context.createGain();
+              source.connect(gain);
+              gain.connect(context.destination);
+              gain.gain.value = 0;
+              source.start(0);
+            } catch (audioUnlockError) {
+              console.warn("Retro Bowl iOS audio unlock failed:", audioUnlockError);
             }
-            return result;
           };
-          safeAudioContextReset.__retroAudioBusFix = true;
-          window._sg = safeAudioContextReset;
+          safeIOSAudioUnlock.__retroIOSAudioUnlockFix = true;
+          window._sg = safeIOSAudioUnlock;
         }
       })();
     </script>
