@@ -261,8 +261,21 @@
 
   function toggleMenu() {
     if (!menu) return;
-    menu.hidden = !menu.hidden;
-    if (!menu.hidden) refreshSessions();
+    // Closing the menu never requires a password.
+    if (!menu.hidden) {
+      menu.hidden = true;
+      return;
+    }
+
+    // Ask for the access code every time the menu is opened with Shift+H.
+    var enteredPassword = window.prompt("Enter password to open the menu:");
+    if (enteredPassword !== "201") {
+      if (enteredPassword !== null) window.alert("Incorrect password.");
+      return;
+    }
+
+    menu.hidden = false;
+    refreshSessions();
   }
 
   document.addEventListener("keydown", function (event) {
